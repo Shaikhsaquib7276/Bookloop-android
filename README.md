@@ -21,22 +21,28 @@ This is the first native Android foundation. It includes an interactive Compose 
 3. Install the Android SDK platform and build tools requested by Gradle if prompted.
 4. Sync Gradle and run the `app` configuration on an emulator or USB-connected Android phone.
 
-The GitHub Actions workflow also generates a Gradle wrapper and builds a debug APK.
+The GitHub Actions workflow generates the Gradle wrapper and builds a debug APK.
 
 ## Build from a terminal
 
-With JDK 17, Android SDK, and Gradle 9.6.0 installed:
+Use JDK 17, Android SDK Platform 36, and Gradle 8.13.
+
+First generate the standard Gradle wrapper:
 
 ```bash
-gradle wrapper --gradle-version 9.6.0 --distribution-type bin
+gradle wrapper --gradle-version 8.13 --distribution-type bin
+```
+
+macOS/Linux:
+
+```bash
 ./gradlew :app:assembleDebug
 ```
 
 Windows PowerShell:
 
 ```powershell
-gradle wrapper --gradle-version 9.6.0 --distribution-type bin
-.gradlew.bat :app:assembleDebug
+.\gradlew.bat :app:assembleDebug
 ```
 
 APK output:
