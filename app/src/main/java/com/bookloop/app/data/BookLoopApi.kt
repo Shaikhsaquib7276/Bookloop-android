@@ -66,6 +66,24 @@ interface BookLoopApi {
     @POST("reservations/{id}/respond")
     suspend fun respondReservation(@Path("id") id: String, @Body body: Map<String, String>): ApiEnvelope<ReservationDataDto>
 
+    @GET("exchange")
+    suspend fun exchangeBrowse(): ApiEnvelope<ExchangeBrowseDto>
+
+    @GET("me/exchanges")
+    suspend fun exchanges(): ApiEnvelope<ExchangeListDto>
+
+    @POST("exchanges")
+    suspend fun createExchange(@Body body: Map<String, String>): ApiEnvelope<ExchangeItemDto>
+
+    @POST("exchanges/{id}/respond")
+    suspend fun respondExchange(@Path("id") id: String, @Body body: Map<String, String>): ApiEnvelope<ExchangeItemDto>
+
+    @POST("exchanges/{id}/cancel")
+    suspend fun cancelExchange(@Path("id") id: String): ApiEnvelope<ExchangeItemDto>
+
+    @POST("exchanges/{id}/confirm")
+    suspend fun confirmExchange(@Path("id") id: String): ApiEnvelope<ExchangeItemDto>
+
     @GET("notifications")
     suspend fun notifications(): ApiEnvelope<NotificationsDataDto>
 
