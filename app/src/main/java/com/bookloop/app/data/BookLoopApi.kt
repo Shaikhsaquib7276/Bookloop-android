@@ -84,6 +84,9 @@ interface BookLoopApi {
     @POST("exchanges/{id}/confirm")
     suspend fun confirmExchange(@Path("id") id: String): ApiEnvelope<ExchangeItemDto>
 
+    @GET("me/orders")
+    suspend fun orders(): ApiEnvelope<OrdersDataDto>
+
     @GET("notifications")
     suspend fun notifications(): ApiEnvelope<NotificationsDataDto>
 
