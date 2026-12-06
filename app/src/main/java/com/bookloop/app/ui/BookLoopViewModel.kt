@@ -1,6 +1,7 @@
 package com.bookloop.app.ui
 
 import android.app.Application
+import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.bookloop.app.data.AcademicDataDto
@@ -77,6 +78,24 @@ class BookLoopViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             repository.wishlist().onSuccess { _state.value = _state.value.copy(wishlist = it) }
                 .onFailure { _state.value = _state.value.copy(message = it.message ?: "Unable to load wishlist") }
+        }
+    }
+
+
+    fun createBook(
+        title: String, author: String, description: String, price: String,
+        condition: String, category: String, addressLine: String,
+        latitude: String, longitude: String, imageUri: Uri?
+    ) {
+        viewModelScope.launch {
+            _state.value = _state.value.copy(loading = true, message = null)
+            repository.createBook(title, author, description, price, condition, category, addressLine, latitude, longitude, imageUri)
+                .onSuccess { book ->
+                    _state.value = _state.value.copy(books = listOf(book) + _state.value.books, loading = false, message = "Your book listing is live")
+                }
+                .onFailure { error ->
+                    _state.value = _state.value.copy(loading = false, message = error.message ?: "Unable to publish book")
+                }
         }
     }
 
