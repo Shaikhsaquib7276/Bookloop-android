@@ -100,7 +100,7 @@ fun BookLoopApp(vm: BookLoopViewModel = viewModel()) {
                     items(state.wishlist, key = { it.id }) { BookCard(it, true) { vm.toggleWishlist(it) } }
                 }
             } else { LoginScreen(Modifier.padding(padding), state.loading, state.message, vm::login) }
-            "Reservations" -> if (state.authenticated) {
+            "Exchanges" -> if (state.authenticated) {\n                ExchangeScreen(Modifier.padding(padding), state.exchangeBrowse, state.exchanges, state.message, vm::createExchange, vm::respondExchange, vm::confirmExchange)\n            } else { LoginScreen(Modifier.padding(padding), state.loading, state.message, vm::login) }\n            "Reservations" -> if (state.authenticated) {
                 ReservationsScreen(Modifier.padding(padding), state.reservations, state.message, vm::respondToReservation)
             } else { LoginScreen(Modifier.padding(padding), state.loading, state.message, vm::login) }
             "Notifications" -> if (state.authenticated) {
@@ -128,6 +128,83 @@ fun BookLoopApp(vm: BookLoopViewModel = viewModel()) {
 }
 
 
+
+
+@Composable
+private fun ExchangeScreen(
+    modifier: Modifier,
+    browse: com.bookloop.app.data.ExchangeBrowseDto,
+    exchanges: List<com.bookloop.app.data.ExchangeDto>,
+    message: String?,
+    onCreate: (String, String) -> Unit,
+    onRespond: (String, Boolean) -> Unit,
+    onConfirm: (String) -> Unit
+) {
+    var requestedBook by remember { mutableStateOf<com.bookloop.app.data.BookDto?>(null) }
+    var selectedOffer by remember { mutableStateOf("") }
+    var showOfferPicker by remember { mutableStateOf(false) }
+    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item { Text("Book Exchange", fontSize = 23.sp, fontWeight = FontWeight.Bold, color = Navy); Text("Swap books with another student.", color = Muted, fontSize = 12.sp) }
+        if (message != null) item { Text(message, color = Blue) }
+        item { Text("Your available books", fontWeight = FontWeight.Bold) }
+        if (browse.myBooks.isEmpty()) item { Text("List a student-owned book first to offer an exchange.", color = Muted) }
+        items(browse.myBooks, key = { "mine-${it.id}" }) { book ->
+            Card(Modifier.fillMaxWidth()) {
+                Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Column(Modifier.weight(1f)) { Text(book.title, fontWeight = FontWeight.Bold); Text("₹${book.price.toInt()}", color = Muted, fontSize = 12.sp) }
+                    TextButton(onClick = { selectedOffer = book.id; showOfferPicker = true }) { Text(if (selectedOffer == book.id) "Selected" else "Offer this") }
+                }
+            }
+        }
+        item { Text("Books offered by other students", fontWeight = FontWeight.Bold) }
+        if (browse.books.isEmpty()) item { Text("No exchange listings available right now.", color = Muted) }
+        items(browse.books, key = { "other-${it.id}" }) { book ->
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp)) {
+                    Text(book.title, fontWeight = FontWeight.Bold)
+                    Text("by ${book.author} · ${book.seller?.username ?: "Student"}", color = Muted, fontSize = 12.sp)
+                    Button(onClick = { requestedBook = book; showOfferPicker = true }, enabled = browse.myBooks.isNotEmpty()) { Text("Request exchange") }
+                }
+            }
+        }
+        item { Text("Your exchange offers", fontWeight = FontWeight.Bold) }
+        if (exchanges.isEmpty()) item { Text("No exchange offers yet.", color = Muted) }
+        items(exchanges, key = { "exchange-${it.id}" }) { exchange ->
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text("${exchange.offeredBook?.title ?: "Offered book"} ↔ ${exchange.requestedBook?.title ?: "Requested book"}", fontWeight = FontWeight.Bold)
+                    Text("Status: ${exchange.status}", color = Muted, fontSize = 12.sp)
+                    if (exchange.status == "Pending" && exchange.recipient?.id == null) {
+                        Text("Waiting for the other student", color = Muted, fontSize = 11.sp)
+                    }
+                    if (exchange.status == "Accepted") {
+                        Text("Confirm after you have physically exchanged both books.", color = Muted, fontSize = 11.sp)
+                        Button(onClick = { onConfirm(exchange.id) }) { Text("Confirm received") }
+                    }
+                }
+            }
+        }
+    }
+    if (showOfferPicker) {
+        AlertDialog(
+            onDismissRequest = { showOfferPicker = false },
+            title = { Text("Choose your book to offer") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    browse.myBooks.forEach { own ->
+                        TextButton(onClick = {
+                            selectedOffer = own.id
+                            requestedBook?.let { onCreate(it.id, own.id) }
+                            requestedBook = null
+                            showOfferPicker = false
+                        }) { Text(own.title) }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showOfferPicker = false }) { Text("Close") } }
+        )
+    }
+}
 
 @Composable
 private fun ReservationsScreen(
