@@ -20,9 +20,16 @@ android {
         applicationId = "com.bookloop.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.3.0-preview"
         buildConfigField("String", "BOOKLOOP_API_BASE_URL", "\"$apiBaseUrl\"")
+        val configKeys = listOf("FIREBASE_ANDROID_API_KEY", "FIREBASE_ANDROID_APP_ID", "FIREBASE_PROJECT_ID", "FIREBASE_SENDER_ID")
+        configKeys.forEach { key ->
+            val value = localConfig.getProperty(key, "")
+            val quoted = "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+            buildConfigField("String", key, quoted)
+        }
+        buildConfigField("boolean", "ENABLE_RAZORPAY_TEST", (localConfig.getProperty("ENABLE_RAZORPAY_TEST", "false") == "true").toString())
     }
 
     buildFeatures {
@@ -53,5 +60,8 @@ dependencies {
     implementation("com.squareup.retrofit2:converter-gson:2.11.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("io.coil-kt:coil-compose:2.7.0")
+    implementation(platform("com.google.firebase:firebase-bom:34.5.0"))
+    implementation("com.google.firebase:firebase-auth")
+    implementation("com.razorpay:checkout:1.6.40")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
