@@ -7,6 +7,8 @@ import androidx.lifecycle.viewModelScope
 import com.bookloop.app.data.AcademicDataDto
 import com.bookloop.app.data.BookDto
 import com.bookloop.app.data.NotificationsDataDto
+import com.bookloop.app.data.ExchangeBrowseDto
+import com.bookloop.app.data.ExchangeDto
 import com.bookloop.app.data.ReservationsDataDto
 import com.bookloop.app.data.ProfileUpdateRequest
 import com.bookloop.app.data.BookLoopRepository
@@ -23,6 +25,8 @@ data class BookLoopUiState(
     val nearbyBooks: List<BookDto> = emptyList(),
     val reservations: ReservationsDataDto = ReservationsDataDto(),
     val notifications: NotificationsDataDto = NotificationsDataDto(),
+    val exchangeBrowse: ExchangeBrowseDto = ExchangeBrowseDto(),
+    val exchanges: List<ExchangeDto> = emptyList(),
     val user: UserDto? = null,
     val loading: Boolean = false,
     val message: String? = null,
@@ -91,6 +95,38 @@ class BookLoopViewModel(application: Application) : AndroidViewModel(application
 
 
 
+
+
+    fun loadExchanges() {
+        viewModelScope.launch {
+            repository.exchangeBrowse().onSuccess { _state.value = _state.value.copy(exchangeBrowse = it) }
+                .onFailure { _state.value = _state.value.copy(message = it.message ?: "Unable to load exchange listings") }
+            repository.exchanges().onSuccess { _state.value = _state.value.copy(exchanges = it) }
+        }
+    }
+
+    fun createExchange(requestedBookId: String, offeredBookId: String) {
+        viewModelScope.launch {
+            repository.createExchange(requestedBookId, offeredBookId)
+                .onSuccess { _state.value = _state.value.copy(message = "Exchange offer sent"); loadExchanges() }
+                .onFailure { _state.value = _state.value.copy(message = it.message ?: "Unable to send offer") }
+        }
+    }
+
+    fun respondExchange(id: String, accept: Boolean) {
+        viewModelScope.launch {
+            repository.respondExchange(id, accept)
+                .onSuccess { _state.value = _state.value.copy(message = if (accept) "Offer accepted" else "Offer rejected"); loadExchanges() }
+                .onFailure { _state.value = _state.value.copy(message = it.message ?: "Unable to respond") }
+        }
+    }
+
+    fun confirmExchange(id: String) {
+        viewModelScope.launch {
+            repository.confirmExchange(id).onSuccess { _state.value = _state.value.copy(message = "Exchange confirmation saved"); loadExchanges() }
+                .onFailure { _state.value = _state.value.copy(message = it.message ?: "Unable to confirm exchange") }
+        }
+    }
 
     fun loadReservations() {
         viewModelScope.launch {
