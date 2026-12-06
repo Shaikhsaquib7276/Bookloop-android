@@ -35,13 +35,14 @@ fun BookLoopApp(vm: BookLoopViewModel = viewModel()) {
     Scaffold(
         bottomBar = {
             NavigationBar {
-                listOf("Home", "Explore", "Sell", "Academic", "Wishlist", "Profile").forEach { name ->
+                listOf("Home", "Explore", "Nearby", "Sell", "Academic", "Wishlist", "Profile").forEach { name ->
                     val icon = when(name) {
                         "Home" -> Icons.Default.Home
                         "Explore" -> Icons.Default.Explore
                         "Academic" -> Icons.Default.School
                         "Wishlist" -> Icons.Default.Bookmark
                         "Sell" -> Icons.Default.AddCircle
+                        "Nearby" -> Icons.Default.Place
                         else -> Icons.Default.Person
                     }
                     NavigationBarItem(selected = tab == name, onClick = {
@@ -88,6 +89,7 @@ fun BookLoopApp(vm: BookLoopViewModel = viewModel()) {
                     BookCard(book, state.wishlist.any { it.id == book.id }) { vm.toggleWishlist(book) }
                 }
             }
+            "Nearby" -> NearbyScreen(Modifier.padding(padding), state.nearbyBooks, state.loading, state.message, vm::loadNearby, { book -> vm.toggleWishlist(book) }, state.wishlist.map { it.id }.toSet())
             "Sell" -> if (state.authenticated) {
                 CreateListingScreen(Modifier.padding(padding), state.loading, state.message, vm::createBook)
             } else { LoginScreen(Modifier.padding(padding), state.loading, state.message, vm::login) }
