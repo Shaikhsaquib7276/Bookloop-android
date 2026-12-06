@@ -142,6 +142,51 @@ class BookLoopRepository(private val context: Context) {
         }
     }
 
+
+    suspend fun exchangeBrowse(): Result<ExchangeBrowseDto> = withContext(Dispatchers.IO) {
+        runCatching {
+            val response = api.exchangeBrowse()
+            if (!response.success) error(response.message ?: "Unable to load exchange books")
+            response.data ?: ExchangeBrowseDto()
+        }
+    }
+
+    suspend fun exchanges(): Result<List<ExchangeDto>> = withContext(Dispatchers.IO) {
+        runCatching {
+            val response = api.exchanges()
+            if (!response.success) error(response.message ?: "Unable to load exchanges")
+            response.data?.exchanges ?: emptyList()
+        }
+    }
+
+    suspend fun createExchange(requestedBookId: String, offeredBookId: String): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            val response = api.createExchange(mapOf("requestedBookId" to requestedBookId, "offeredBookId" to offeredBookId))
+            if (!response.success) error(response.message ?: "Unable to send exchange offer")
+        }
+    }
+
+    suspend fun respondExchange(id: String, accept: Boolean): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            val response = api.respondExchange(id, mapOf("action" to if (accept) "accept" else "reject"))
+            if (!response.success) error(response.message ?: "Unable to respond to exchange")
+        }
+    }
+
+    suspend fun cancelExchange(id: String): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            val response = api.cancelExchange(id)
+            if (!response.success) error(response.message ?: "Unable to cancel exchange")
+        }
+    }
+
+    suspend fun confirmExchange(id: String): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            val response = api.confirmExchange(id)
+            if (!response.success) error(response.message ?: "Unable to confirm exchange")
+        }
+    }
+
     suspend fun notifications(): Result<NotificationsDataDto> = withContext(Dispatchers.IO) {
         runCatching {
             val response = api.notifications()
