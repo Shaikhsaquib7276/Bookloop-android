@@ -32,7 +32,10 @@ data class UserDto(
     val semester: Int? = null,
     val accountType: String = "student",
     val shopName: String = "",
-    val profileImageUrl: String = ""
+    val profileImageUrl: String = "",
+    val role: String = "user",
+    val isActive: Boolean = true,
+    val academicSubjects: List<SubjectPairDto> = emptyList()
 )
 
 data class BookDto(
@@ -50,6 +53,7 @@ data class BookDto(
     val images: List<BookImageDto> = emptyList(),
     val addressLine: String = "",
     val distanceKm: Double? = null,
+    val location: PickupPointDto? = null,
     val seller: SellerDto? = null
 )
 
@@ -136,7 +140,8 @@ data class ProfileUpdateRequest(
     val course: String = "",
     val academicYear: String = "",
     val year: Int? = null,
-    val semester: Int? = null
+    val semester: Int? = null,
+    val academicSubjects: List<SubjectPairDto>? = null
 )
 
 data class ExchangeDto(
@@ -166,3 +171,14 @@ data class OrderDto(
     val items: List<OrderItemDto> = emptyList()
 )
 data class OrdersDataDto(val orders: List<OrderDto> = emptyList())
+
+data class SubjectPairDto(val subject: String, val subjectCode: String)
+data class PickupPointDto(val latitude: Double, val longitude: Double)
+data class AcademicRecordDto(val id: String, val title: String, val subject: String = "", val subjectCode: String = "", val college: String = "", val course: String = "", val semester: Int? = null, val verificationStatus: String = "")
+data class AcademicRequestDto(val id: String, val status: String, val academicBook: AcademicRecordDto? = null, val matchedBook: BookDto? = null)
+data class AcademicRequestsDto(val requests: List<AcademicRequestDto> = emptyList())
+data class OwnedAcademicBookDto(val id: String, val status: String, val titleSnapshot: String, val authorSnapshot: String = "", val pricePaid: Double, val book: BookDto? = null)
+data class OwnedAcademicBooksDto(val books: List<OwnedAcademicBookDto> = emptyList())
+data class AdminDashboardDto(val bookCount: Int, val userCount: Int, val orderCount: Int, val soldCount: Int, val revenue: Double)
+data class AdminUsersDto(val users: List<UserDto> = emptyList())
+data class AdminAcademicDto(val pending: List<AcademicRecordDto> = emptyList(), val verified: List<AcademicRecordDto> = emptyList(), val rejected: List<AcademicRecordDto> = emptyList())
