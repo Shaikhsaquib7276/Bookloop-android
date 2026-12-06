@@ -1,69 +1,55 @@
 # BookLoop Android
 
-Native Android app for the BookLoop second-hand book marketplace.
+Native Android companion for the BookLoop second-hand book marketplace, built with Kotlin, Jetpack Compose and Material 3.
 
-- Kotlin, Jetpack Compose and Material 3
-- Retrofit + OkHttp for JSON API calls
-- DataStore for local session storage
-- Coil for listing photos
-- Minimum Android 8.0 (API 26), compile SDK 36, JDK 17
+## Repositories
+- Android: this repository
+- MERN website/backend: https://github.com/Shaikhsaquib7276/Booklooop
+- Website: https://booklooop.onrender.com/
 
-## Implemented in this milestone
+## Current foundation
+- Native marketplace UI and navigation
+- Retrofit/OkHttp API client and DataStore session storage
+- Login/session restore/logout
+- Marketplace catalogue, search and category filtering
+- Wishlist
+- Sell listing form with photo picker and pickup coordinates
+- Nearby Book Radar manual-coordinate search
+- Academic results screen
+- GitHub Actions debug APK workflow
 
-- Live public catalogue from `https://booklooop.onrender.com/api/v1/books`
-- Server-side search and category filters
-- Existing BookLoop username/email and password login
-- Bearer access token and refresh-token storage
-- Server-synced wishlist
-- Profile display and sign out
-- Academic and nearby endpoints available in API/repository layer
-- GitHub Actions debug APK build
+These flows are under active development and are not yet a fully tested feature-parity release. See docs/FEATURE_PARITY.md for the full status of every website capability.
 
-## Backend
+## Environment
+Follow docs/ENVIRONMENT_SETUP.md. Keep MongoDB, Cloudinary, payment-provider and session secrets on the backend. Configure the Android API address in the private project-root local.properties file using local.properties.example as a reference.
 
-The companion API is in the separate [BookLoop website repository](https://github.com/Shaikhsaquib7276/Booklooop), under `/api/v1`. Existing EJS website routes are preserved.
+## Open and run in Android Studio
+1. Install Android Studio, JDK 17 and Android SDK Platform 36.
+2. Clone/download this repository.
+3. In Android Studio choose File > Open and select the repository root (the folder containing settings.gradle.kts).
+4. Wait for Gradle sync and install any requested SDK components.
+5. Add BOOKLOOP_API_BASE_URL to the root local.properties, preserving sdk.dir.
+6. Start an API 26+ emulator or connect an Android phone with USB debugging enabled.
+7. Select the app run configuration and press Run.
 
-Key routes:
-- `GET /health`
-- `POST /auth/login`
-- `POST /auth/register` (requires verified Firebase phone OTP)
-- `POST /auth/refresh`
-- `POST /auth/logout`
-- `GET /auth/me`
-- `GET /books`, `GET /books/:id`
-- `GET /me/wishlist`, `PUT /me/wishlist/:bookId`, `DELETE /me/wishlist/:bookId`
-- `POST /books` (authenticated multipart listing with pickup coordinates)
-- `GET /academic/books`
-- `GET /nearby-books?lat=...&lng=...&radius=...`
-- Razorpay order creation and verification routes; server-side verification remains authoritative
+## Build a debug APK
 
-Access tokens expire after one hour. Refresh tokens are random, stored hashed in MongoDB, expire after 30 days, rotate on refresh, and can be revoked on logout.
-
-## Build
-
-Open the project root in Android Studio, allow Gradle sync, then run on an emulator or connected Android phone.
-
-Windows:
-```powershell
-.\gradlew.bat :app:assembleDebug
-```
+Windows PowerShell:
+    .\gradlew.bat :app:assembleDebug
 
 macOS/Linux:
-```bash
-./gradlew :app:assembleDebug
-```
+    ./gradlew :app:assembleDebug
 
-APK: `app/build/outputs/apk/debug/app-debug.apk`
+APK output:
+    app/build/outputs/apk/debug/app-debug.apk
 
-GitHub Actions builds and uploads a debug APK artifact on pushes and pull requests to `main`.
+Install on a connected device:
+    adb install -r app/build/outputs/apk/debug/app-debug.apk
 
-## Not yet complete
+A successful latest-commit build also uploads a bookloop-debug-apk artifact in the GitHub Actions tab. Do not use an artifact from a failed, cancelled or older build as proof of the latest app.
 
-- Firebase Android OTP registration UI
-- Book listing creation and photo upload screen
-- Full academic result/request screens
-- Nearby map and runtime location permission
-- Native cart and payment checkout UI
-- Refresh-token retry interceptor and encrypted token storage hardening
+## Security
+Never embed MongoDB URI, Cloudinary API secret, Razorpay/Cashfree private keys, Firebase server credentials or Express session secret in the Android app. Payment creation and verification remain server-authoritative.
 
-Never put MongoDB credentials or payment secrets in the APK.
+## Important
+The app is a foundation, not yet a completed website-feature-parity release. Registration/OTP, profile editing, listing management, cart/checkout, orders, reservations, exchanges, notifications, full academic request flows, GPS/maps, admin tools, release signing and physical-device testing remain to be completed.
