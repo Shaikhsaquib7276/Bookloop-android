@@ -1,60 +1,69 @@
 # BookLoop Android
 
-Native Android companion for the BookLoop second-hand book marketplace.
+Native Android app for the BookLoop second-hand book marketplace.
 
-- **Platform:** Android
-- **Language:** Kotlin
-- **UI:** Jetpack Compose + Material 3
-- **Architecture direction:** MVVM, repository pattern, Retrofit API client
-- **Backend:** Existing BookLoop Node.js / Express service
+- Kotlin, Jetpack Compose and Material 3
+- Retrofit + OkHttp for JSON API calls
+- DataStore for local session storage
+- Coil for listing photos
+- Minimum Android 8.0 (API 26), compile SDK 36, JDK 17
 
-## Current status
+## Implemented in this milestone
 
-This is the first native Android foundation. It includes an interactive Compose marketplace shell with Home, Explore, Academic Finder, Wishlist, and Profile tabs, sample catalogue data, project configuration, and a GitHub Actions APK build.
+- Live public catalogue from `https://booklooop.onrender.com/api/v1/books`
+- Server-side search and category filters
+- Existing BookLoop username/email and password login
+- Bearer access token and refresh-token storage
+- Server-synced wishlist
+- Profile display and sign out
+- Academic and nearby endpoints available in API/repository layer
+- GitHub Actions debug APK build
 
-**The current catalogue is demo data.** The existing website routes primarily render EJS/HTML and use Passport sessions. The Android app will not pretend those routes are JSON APIs. Live sign-in, listings, wishlist, cart, academic matching, nearby search, and checkout will be connected after we add and verify versioned JSON API endpoints in the backend.
+## Backend
 
-## Open in Android Studio
+The companion API is in the separate [BookLoop website repository](https://github.com/Shaikhsaquib7276/Booklooop), under `/api/v1`. Existing EJS website routes are preserved.
 
-1. Clone this repository.
-2. Open the project root in Android Studio.
-3. Install the Android SDK platform and build tools requested by Gradle if prompted.
-4. Sync Gradle and run the `app` configuration on an emulator or USB-connected Android phone.
+Key routes:
+- `GET /health`
+- `POST /auth/login`
+- `POST /auth/register` (requires verified Firebase phone OTP)
+- `POST /auth/refresh`
+- `POST /auth/logout`
+- `GET /auth/me`
+- `GET /books`, `GET /books/:id`
+- `GET /me/wishlist`, `PUT /me/wishlist/:bookId`, `DELETE /me/wishlist/:bookId`
+- `POST /books` (authenticated multipart listing with pickup coordinates)
+- `GET /academic/books`
+- `GET /nearby-books?lat=...&lng=...&radius=...`
+- Razorpay order creation and verification routes; server-side verification remains authoritative
 
-The GitHub Actions workflow generates the Gradle wrapper and builds a debug APK.
+Access tokens expire after one hour. Refresh tokens are random, stored hashed in MongoDB, expire after 30 days, rotate on refresh, and can be revoked on logout.
 
-## Build from a terminal
+## Build
 
-Use JDK 17, Android SDK Platform 36, and Gradle 8.13.
+Open the project root in Android Studio, allow Gradle sync, then run on an emulator or connected Android phone.
 
-First generate the standard Gradle wrapper:
-
-```bash
-gradle wrapper --gradle-version 8.13 --distribution-type bin
-```
-
-macOS/Linux:
-
-```bash
-./gradlew :app:assembleDebug
-```
-
-Windows PowerShell:
-
+Windows:
 ```powershell
 .\gradlew.bat :app:assembleDebug
 ```
 
-APK output:
-
+macOS/Linux:
+```bash
+./gradlew :app:assembleDebug
 ```
-app/build/outputs/apk/debug/app-debug.apk
-```
 
-## API integration plan
+APK: `app/build/outputs/apk/debug/app-debug.apk`
 
-See [docs/API_INTEGRATION.md](docs/API_INTEGRATION.md) before connecting the app to the existing backend. Do not put MongoDB credentials, payment secrets, or other server secrets in the Android client.
+GitHub Actions builds and uploads a debug APK artifact on pushes and pull requests to `main`.
 
-## Existing web project
+## Not yet complete
 
-[BookLoop MERN website](https://github.com/Shaikhsaquib7276/Booklooop) · [Live website](https://booklooop.onrender.com/)
+- Firebase Android OTP registration UI
+- Book listing creation and photo upload screen
+- Full academic result/request screens
+- Nearby map and runtime location permission
+- Native cart and payment checkout UI
+- Refresh-token retry interceptor and encrypted token storage hardening
+
+Never put MongoDB credentials or payment secrets in the APK.
