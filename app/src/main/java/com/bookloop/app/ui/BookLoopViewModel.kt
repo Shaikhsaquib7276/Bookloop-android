@@ -6,6 +6,9 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.bookloop.app.data.AcademicDataDto
 import com.bookloop.app.data.BookDto
+import com.bookloop.app.data.NotificationsDataDto
+import com.bookloop.app.data.ReservationsDataDto
+import com.bookloop.app.data.ProfileUpdateRequest
 import com.bookloop.app.data.BookLoopRepository
 import com.bookloop.app.data.UserDto
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,6 +21,8 @@ data class BookLoopUiState(
     val wishlist: List<BookDto> = emptyList(),
     val academic: AcademicDataDto? = null,
     val nearbyBooks: List<BookDto> = emptyList(),
+    val reservations: ReservationsDataDto = ReservationsDataDto(),
+    val notifications: NotificationsDataDto = NotificationsDataDto(),
     val user: UserDto? = null,
     val loading: Boolean = false,
     val message: String? = null,
@@ -49,7 +54,7 @@ class BookLoopViewModel(application: Application) : AndroidViewModel(application
                 _state.value = _state.value.copy(user = user, authenticated = user != null)
                 if (user != null) {
                     loadWishlist()
-                    loadAcademic()
+                    loadAcademic()\n                    loadReservations()\n                    loadNotifications()
                 }
             }.onFailure { _state.value = _state.value.copy(authenticated = false) }
         }
@@ -83,6 +88,52 @@ class BookLoopViewModel(application: Application) : AndroidViewModel(application
     }
 
 
+
+
+    fun loadReservations() {
+        viewModelScope.launch {
+            repository.reservations().onSuccess { _state.value = _state.value.copy(reservations = it) }
+                .onFailure { _state.value = _state.value.copy(message = it.message ?: "Unable to load reservations") }
+        }
+    }
+
+    fun requestReservation(book: BookDto) {
+        viewModelScope.launch {
+            repository.createReservation(book.id)
+                .onSuccess { _state.value = _state.value.copy(message = "Reservation request sent"); loadReservations() }
+                .onFailure { _state.value = _state.value.copy(message = it.message ?: "Unable to request book") }
+        }
+    }
+
+    fun respondToReservation(id: String, accept: Boolean) {
+        viewModelScope.launch {
+            repository.respondReservation(id, accept)
+                .onSuccess { _state.value = _state.value.copy(message = if (accept) "Reservation accepted" else "Reservation rejected"); loadReservations() }
+                .onFailure { _state.value = _state.value.copy(message = it.message ?: "Unable to update reservation") }
+        }
+    }
+
+    fun loadNotifications() {
+        viewModelScope.launch {
+            repository.notifications().onSuccess { _state.value = _state.value.copy(notifications = it) }
+                .onFailure { _state.value = _state.value.copy(message = it.message ?: "Unable to load notifications") }
+        }
+    }
+
+    fun markNotificationRead(id: String) {
+        viewModelScope.launch {
+            repository.markNotificationRead(id).onSuccess { loadNotifications() }
+                .onFailure { _state.value = _state.value.copy(message = it.message ?: "Unable to mark notification") }
+        }
+    }
+
+    fun updateProfile(request: ProfileUpdateRequest) {
+        viewModelScope.launch {
+            repository.updateProfile(request).onSuccess {
+                _state.value = _state.value.copy(user = it, message = "Profile updated")
+            }.onFailure { _state.value = _state.value.copy(message = it.message ?: "Unable to update profile") }
+        }
+    }
 
     fun loadNearby(latitude: Double, longitude: Double, radius: Int) {
         viewModelScope.launch {
