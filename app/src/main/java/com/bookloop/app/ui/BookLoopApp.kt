@@ -100,7 +100,7 @@ fun BookLoopApp(vm: BookLoopViewModel = viewModel()) {
                     items(state.wishlist, key = { it.id }) { BookCard(it, true) { vm.toggleWishlist(it) } }
                 }
             } else { LoginScreen(Modifier.padding(padding), state.loading, state.message, vm::login) }
-            "Profile" -> if (state.authenticated) {
+            "Reservations" -> if (state.authenticated) {\n                ReservationsScreen(Modifier.padding(padding), state.reservations, state.message, vm::respondToReservation)\n            } else { LoginScreen(Modifier.padding(padding), state.loading, state.message, vm::login) }\n            "Notifications" -> if (state.authenticated) {\n                NotificationsScreen(Modifier.padding(padding), state.notifications, vm::markNotificationRead)\n            } else { LoginScreen(Modifier.padding(padding), state.loading, state.message, vm::login) }\n            "Profile" -> if (state.authenticated) {
                 Column(Modifier.fillMaxSize().padding(padding).padding(24.dp), verticalArrangement = Arrangement.Center) {
                     Text("Your Profile", fontSize = 23.sp, fontWeight = FontWeight.Bold)
                     Text(state.user?.username ?: "")
@@ -121,6 +121,70 @@ fun BookLoopApp(vm: BookLoopViewModel = viewModel()) {
     }
 }
 
+
+
+@Composable
+private fun ReservationsScreen(
+    modifier: Modifier,
+    data: com.bookloop.app.data.ReservationsDataDto,
+    message: String?,
+    onRespond: (String, Boolean) -> Unit
+) {
+    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item { Text("My Reservations", fontSize = 23.sp, fontWeight = FontWeight.Bold, color = Navy) }
+        if (message != null) item { Text(message, color = Blue) }
+        item { Text("Requests you sent", fontWeight = FontWeight.Bold) }
+        if (data.sent.isEmpty()) item { Text("You have not requested any books yet.", color = Muted) }
+        items(data.sent, key = { "sent-${it.id}" }) { reservation ->
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(14.dp)) {
+                    Text(reservation.book?.title ?: "Book", fontWeight = FontWeight.Bold)
+                    Text("Status: ${reservation.status}", color = Muted, fontSize = 12.sp)
+                }
+            }
+        }
+        item { Text("Requests received", fontWeight = FontWeight.Bold) }
+        if (data.received.isEmpty()) item { Text("No requests received.", color = Muted) }
+        items(data.received, key = { "received-${it.id}" }) { reservation ->
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(reservation.book?.title ?: "Book", fontWeight = FontWeight.Bold)
+                    Text("From: ${reservation.buyer?.username ?: "BookLoop user"} · ${reservation.status}", color = Muted, fontSize = 12.sp)
+                    if (reservation.status == "Pending") {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(onClick = { onRespond(reservation.id, true) }) { Text("Accept") }
+                            OutlinedButton(onClick = { onRespond(reservation.id, false) }) { Text("Reject") }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NotificationsScreen(
+    modifier: Modifier,
+    data: com.bookloop.app.data.NotificationsDataDto,
+    onRead: (String) -> Unit
+) {
+    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item {
+            Text("Notifications", fontSize = 23.sp, fontWeight = FontWeight.Bold, color = Navy)
+            Text("${data.unreadCount} unread", color = Muted, fontSize = 12.sp)
+        }
+        if (data.notifications.isEmpty()) item { Text("You are all caught up.", color = Muted) }
+        items(data.notifications, key = { it.id }) { notification ->
+            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = if (notification.readAt == null) Color(0xFFEAF3FC) else Color.White)) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text(notification.title, color = Navy, fontWeight = FontWeight.Bold)
+                    Text(notification.message, color = Muted, fontSize = 12.sp)
+                    if (notification.readAt == null) TextButton(onClick = { onRead(notification.id) }) { Text("Mark as read") }
+                }
+            }
+        }
+    }
+}
 
 @Composable
 private fun AcademicResultsScreen(modifier: Modifier, academic: com.bookloop.app.data.AcademicDataDto?, loading: Boolean) {
