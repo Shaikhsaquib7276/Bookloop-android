@@ -1,3 +1,12 @@
 # Copy into private project-root local.properties; preserve sdk.dir.
 BOOKLOOP_API_BASE_URL=https://YOUR-DEPLOYED-HOST/api/v1/
 # Emulator -> backend on development PC: http://10.0.2.2:3000/api/v1/
+
+# Firebase Android client configuration (not a server service account)
+FIREBASE_ANDROID_API_KEY=YOUR_ANDROID_API_KEY
+FIREBASE_ANDROID_APP_ID=YOUR_FIREBASE_ANDROID_APP_ID
+FIREBASE_PROJECT_ID=YOUR_FIREBASE_PROJECT_ID
+FIREBASE_SENDER_ID=YOUR_FIREBASE_SENDER_ID
+
+# Sandbox only; never enter Razorpay secret keys in Android
+ENABLE_RAZORPAY_TEST=false
