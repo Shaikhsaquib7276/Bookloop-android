@@ -18,6 +18,15 @@ interface BookLoopApi {
     @GET("health")
     suspend fun health(): ApiEnvelope<Map<String, String>>
 
+    @POST("auth/register")
+    suspend fun register(@Body request: com.google.gson.JsonObject): ApiEnvelope<TokenPayload>
+
+    @POST("payments/razorpay/order")
+    suspend fun createRazorpayOrder(@Body request: RazorpayOrderRequest): RazorpayOrderDto
+
+    @POST("payments/razorpay/verify")
+    suspend fun verifyRazorpayPayment(@Body request: RazorpayVerifyRequest): RazorpayVerifyResult
+
     @POST("auth/login")
     suspend fun login(@Body request: LoginRequest): ApiEnvelope<TokenPayload>
 
