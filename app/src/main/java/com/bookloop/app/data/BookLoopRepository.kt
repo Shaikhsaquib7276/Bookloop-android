@@ -1,6 +1,10 @@
 package com.bookloop.app.data
 
 import android.content.Context
+import android.net.Uri
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.toRequestBody
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import retrofit2.HttpException
@@ -85,6 +89,32 @@ class BookLoopRepository(context: Context) {
         runCatching {
             val response = if (saved) api.addWishlist(bookId) else api.removeWishlist(bookId)
             if (!response.success) error(response.message ?: "Unable to update wishlist")
+        }
+    }
+
+
+    suspend fun createBook(
+        title: String, author: String, description: String, price: String,
+        condition: String, category: String, addressLine: String,
+        latitude: String, longitude: String, imageUri: Uri?
+    ): Result<BookDto> = withContext(Dispatchers.IO) {
+        runCatching {
+            val plainText = "text/plain".toMediaType()
+            val values = mapOf(
+                "title" to title, "author" to author, "description" to description,
+                "price" to price, "condition" to condition, "category" to category,
+                "addressLine" to addressLine, "latitude" to latitude, "longitude" to longitude
+            )
+            val fields = values.mapValues { (_, value) -> value.toRequestBody(plainText) }
+            val imagePart = imageUri?.let { uri ->
+                val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                    ?: error("Unable to read selected photo")
+                val body = bytes.toRequestBody("image/*".toMediaType())
+                MultipartBody.Part.createFormData("image", "book-photo.jpg", body)
+            }
+            val response = api.createBook(fields, imagePart)
+            if (!response.success) error(response.message ?: "Unable to publish listing")
+            response.data?.book ?: error("The server did not return the new listing")
         }
     }
 
