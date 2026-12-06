@@ -42,6 +42,7 @@ fun BookLoopApp(vm: BookLoopViewModel = viewModel()) {
     var query by remember { mutableStateOf("") }
     var category by remember { mutableStateOf("All") }
     var detail by remember { mutableStateOf<BookDto?>(null) }
+    var editBook by remember { mutableStateOf<BookDto?>(null) }
     var cart by remember(state.user?.id) { mutableStateOf<List<BookDto>>(emptyList()) }
     BackHandler(enabled = detail != null || tab !in listOf("Home", "Explore", "Nearby", "Sell", "Academic", "Wishlist", "Profile")) {
         if (detail != null) detail = null else tab = "Profile"
@@ -112,7 +113,7 @@ fun BookLoopApp(vm: BookLoopViewModel = viewModel()) {
             }
             "Nearby" -> NearbyScreen(Modifier.padding(padding), state.nearbyBooks, state.loading, state.message, vm::loadNearby, { book -> if (state.authenticated) vm.toggleWishlist(book) else tab = "Profile" }, state.wishlist.map { it.id }.toSet(), { detail = it })
             "Sell" -> if (state.authenticated) {
-                CreateListingScreen(Modifier.padding(padding), state.loading, state.message, vm::createBook)
+                CreateListingScreen(Modifier.padding(padding), state.loading, state.message, state.user?.accountType == "shop", null, vm::createBook)
             } else { LoginScreen(Modifier.padding(padding), state.loading, state.message, vm::login) }
             "Wishlist" -> if (state.authenticated) {
                 LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -127,14 +128,18 @@ fun BookLoopApp(vm: BookLoopViewModel = viewModel()) {
             "Edit Profile" -> if (state.authenticated && state.user != null) {
                 EditProfileScreen(Modifier.padding(padding), state.user!!, state.message, vm::updateProfile)
             } else { LoginScreen(Modifier.padding(padding), state.loading, state.message, vm::login) }
+            "Edit Listing" -> if (state.authenticated && editBook != null) {
+                val book = editBook!!
+                CreateListingScreen(Modifier.padding(padding), state.loading, state.message, state.user?.accountType == "shop", book) { title, author, description, price, condition, category, address, lat, lng, photo, stock -> vm.updateListing(book.id, title, author, description, price, condition, category, address, lat, lng, photo, stock) }
+            } else Text("Choose your listing first.", modifier = Modifier.padding(padding))
             "My Listings" -> if (state.authenticated) {
-                MyListingsScreen(Modifier.padding(padding), state.myListings, state.message, vm::deleteListing)
+                MyListingsScreen(Modifier.padding(padding), state.myListings, state.message, vm::deleteListing, { editBook = it; tab = "Edit Listing" })
             } else { LoginScreen(Modifier.padding(padding), state.loading, state.message, vm::login) }
             "Orders" -> if (state.authenticated) {
                 OrdersScreen(Modifier.padding(padding), state.orders)
             } else { LoginScreen(Modifier.padding(padding), state.loading, state.message, vm::login) }
             "Exchanges" -> if (state.authenticated) {
-                ExchangeScreen(Modifier.padding(padding), state.exchangeBrowse, state.exchanges, state.message, vm::createExchange, vm::respondExchange, vm::confirmExchange, state.user?.id)
+                ExchangeScreen(Modifier.padding(padding), state.exchangeBrowse, state.exchanges, state.message, vm::createExchange, vm::respondExchange, vm::confirmExchange, state.user?.id, vm::cancelExchange)
             } else { LoginScreen(Modifier.padding(padding), state.loading, state.message, vm::login) }
             "Reservations" -> if (state.authenticated) {
                 ReservationsScreen(Modifier.padding(padding), state.reservations, state.message, vm::respondToReservation)
@@ -234,8 +239,10 @@ private fun MyListingsScreen(
     modifier: Modifier,
     books: List<BookDto>,
     message: String?,
-    onDelete: (String) -> Unit
+    onDelete: (String) -> Unit,
+    onEdit: (BookDto) -> Unit
 ) {
+    var pendingDelete by remember { mutableStateOf<BookDto?>(null) }
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { Text("My Listings", fontSize = 23.sp, fontWeight = FontWeight.Bold, color = Navy) }
         if (message != null) item { Text(message, color = Blue) }
@@ -245,11 +252,13 @@ private fun MyListingsScreen(
                 Column(Modifier.padding(12.dp)) {
                     BookCard(book, false) { }
                     Text("Status: ${book.status} · Stock: ${book.stock}", color = Muted, fontSize = 11.sp)
-                    TextButton(onClick = { onDelete(book.id) }) { Text("Delete listing", color = Color(0xFFB3261E)) }
+                    if (book.status == "Available") TextButton(onClick = { onEdit(book) }) { Text("Edit listing") }
+                    TextButton(onClick = { pendingDelete = book }) { Text("Delete listing", color = Color(0xFFB3261E)) }
                 }
             }
         }
     }
+    pendingDelete?.let { book -> AlertDialog(onDismissRequest = { pendingDelete = null }, title = { Text("Delete listing?") }, text = { Text(book.title + " will be removed from the marketplace.") }, confirmButton = { TextButton(onClick = { pendingDelete = null; onDelete(book.id) }) { Text("Delete") } }, dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text("Cancel") } }) }
 }
 
 @Composable
@@ -279,7 +288,8 @@ private fun ExchangeScreen(
     onCreate: (String, String) -> Unit,
     onRespond: (String, Boolean) -> Unit,
     onConfirm: (String) -> Unit,
-    currentUserId: String?
+    currentUserId: String?,
+    onCancel: (String) -> Unit
 ) {
     var requestedBook by remember { mutableStateOf<com.bookloop.app.data.BookDto?>(null) }
     var selectedOffer by remember { mutableStateOf("") }
@@ -322,6 +332,7 @@ private fun ExchangeScreen(
                         }
                     } else if (exchange.status == "Pending") {
                         Text("Waiting for the other student", color = Muted, fontSize = 11.sp)
+                        if (exchange.proposer?.id == currentUserId && currentUserId != null) TextButton(onClick = { onCancel(exchange.id) }) { Text("Cancel offer") }
                     }
                     if (exchange.status == "Accepted") {
                         Text("Confirm after you have physically exchanged both books.", color = Muted, fontSize = 11.sp)
@@ -471,6 +482,7 @@ private fun NearbyScreen(
     var radius by remember { mutableStateOf(10) }
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { Text("Nearby Book Radar", fontSize = 23.sp, fontWeight = FontWeight.Bold, color = Navy); Text("Find books around a pickup location.", color = Muted, fontSize = 12.sp) }
+        item { DeviceLocationButton { lat, lng -> latitude = lat.toString(); longitude = lng.toString() } }
         item { OutlinedTextField(latitude, { latitude = it }, Modifier.fillMaxWidth(), label = { Text("Latitude") }, singleLine = true) }
         item { OutlinedTextField(longitude, { longitude = it }, Modifier.fillMaxWidth(), label = { Text("Longitude") }, singleLine = true) }
         item {
@@ -501,25 +513,28 @@ private fun NearbyScreen(
 @Composable
 private fun CreateListingScreen(
     modifier: Modifier, loading: Boolean, message: String?,
-    onPublish: (String, String, String, String, String, String, String, String, String, Uri?) -> Unit
+    shop: Boolean, initial: BookDto?,
+    onPublish: (String, String, String, String, String, String, String, String, String, Uri?, Int) -> Unit
 ) {
-    var title by remember { mutableStateOf("") }
-    var author by remember { mutableStateOf("") }
-    var description by remember { mutableStateOf("") }
-    var price by remember { mutableStateOf("") }
-    var condition by remember { mutableStateOf("Good") }
-    var category by remember { mutableStateOf("Other") }
-    var address by remember { mutableStateOf("") }
-    var latitude by remember { mutableStateOf("") }
-    var longitude by remember { mutableStateOf("") }
+    var title by remember(initial?.id) { mutableStateOf(initial?.title ?: "") }
+    var author by remember(initial?.id) { mutableStateOf(initial?.author ?: "") }
+    var description by remember(initial?.id) { mutableStateOf(initial?.description ?: "") }
+    var price by remember(initial?.id) { mutableStateOf(initial?.price?.toString() ?: "") }
+    var stock by remember(initial?.id) { mutableStateOf(initial?.stock?.toString() ?: "1") }
+    var condition by remember(initial?.id) { mutableStateOf(initial?.condition ?: "Good") }
+    var category by remember(initial?.id) { mutableStateOf(initial?.category ?: "Other") }
+    var address by remember(initial?.id) { mutableStateOf(initial?.addressLine ?: "") }
+    var latitude by remember(initial?.id) { mutableStateOf(initial?.location?.latitude?.toString() ?: "") }
+    var longitude by remember(initial?.id) { mutableStateOf(initial?.location?.longitude?.toString() ?: "") }
     var photo by remember { mutableStateOf<Uri?>(null) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { photo = it }
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item { Text("Sell a Book", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Navy); Text("Add accurate details so another reader can find your book.", color = Muted, fontSize = 12.sp) }
+        item { Text(if (initial == null) "Sell a Book" else "Edit Listing", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Navy); Text("Add accurate details so another reader can find your book.", color = Muted, fontSize = 12.sp) }
         item { OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth(), label = { Text("Book title") }, singleLine = true) }
         item { OutlinedTextField(author, { author = it }, Modifier.fillMaxWidth(), label = { Text("Author") }, singleLine = true) }
         item { OutlinedTextField(description, { description = it }, Modifier.fillMaxWidth(), label = { Text("Description") }, minLines = 3) }
         item { OutlinedTextField(price, { price = it }, Modifier.fillMaxWidth(), label = { Text("Price (₹)") }, singleLine = true) }
+        if (shop) item { OutlinedTextField(stock, { stock = it }, Modifier.fillMaxWidth(), label = { Text("Available stock") }, singleLine = true) }
         item {
             Text("Condition", fontWeight = FontWeight.SemiBold)
             Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -529,17 +544,18 @@ private fun CreateListingScreen(
         item { OutlinedTextField(category, { category = it }, Modifier.fillMaxWidth(), label = { Text("Category") }, singleLine = true) }
         item { OutlinedButton(onClick = { picker.launch("image/*") }, modifier = Modifier.fillMaxWidth()) { Text(if (photo == null) "Choose book photo" else "Photo selected ✓") } }
         item { OutlinedTextField(address, { address = it }, Modifier.fillMaxWidth(), label = { Text("Pickup address") }, minLines = 2) }
+        item { DeviceLocationButton { lat, lng -> latitude = lat.toString(); longitude = lng.toString() } }
         item { OutlinedTextField(latitude, { latitude = it }, Modifier.fillMaxWidth(), label = { Text("Pickup latitude") }, singleLine = true) }
         item { OutlinedTextField(longitude, { longitude = it }, Modifier.fillMaxWidth(), label = { Text("Pickup longitude") }, singleLine = true) }
         item {
             Button(
-                onClick = { onPublish(title, author, description, price, condition, category, address, latitude, longitude, photo) },
-                enabled = !loading && title.isNotBlank() && author.isNotBlank() && description.isNotBlank() && (price.toDoubleOrNull()?.let { it >= 0 } == true) && address.length >= 3 && latitude.toDoubleOrNull()?.let { it in -90.0..90.0 } == true && longitude.toDoubleOrNull()?.let { it in -180.0..180.0 } == true,
+                onClick = { onPublish(title, author, description, price, condition, category, address, latitude, longitude, photo, if (shop) stock.toInt() else 1) },
+                enabled = !loading && title.isNotBlank() && author.isNotBlank() && description.isNotBlank() && (price.toDoubleOrNull()?.let { it >= 0 } == true) && (!shop || (stock.toIntOrNull()?.let { it in (if (initial == null) 1 else 0)..10000 } == true)) && address.length >= 3 && latitude.toDoubleOrNull()?.let { it in -90.0..90.0 } == true && longitude.toDoubleOrNull()?.let { it in -180.0..180.0 } == true,
                 modifier = Modifier.fillMaxWidth()
-            ) { Text(if (loading) "Publishing..." else "Publish listing") }
+            ) { Text(if (loading) "Saving..." else if (initial != null) "Update listing" else "Publish listing") }
         }
         if (message != null) item { Text(message, color = Blue) }
-        item { Text("Pickup coordinates are required for Nearby Book Radar. Copy them from a map for now.", color = Muted, fontSize = 11.sp) }
+        item { Text("Use your current location or enter a different pickup point.", color = Muted, fontSize = 11.sp) }
     }
 }
 
@@ -579,6 +595,7 @@ private fun LoginScreen(modifier: Modifier, loading: Boolean, message: String?, 
 
 @Composable
 private fun BookDetailScreen(modifier: Modifier, book: BookDto, authenticated: Boolean, userId: String?, saved: Boolean, inCart: Boolean, message: String?, onBack: () -> Unit, onSave: () -> Unit, onReserve: () -> Unit, onCart: () -> Unit) {
+    val context = LocalContext.current
     val photos = (listOf(book.imageUrl) + book.images.map { it.url }).filter { it.isNotBlank() }.distinct()
     var index by remember(book.id) { mutableStateOf(0) }
     val own = userId != null && book.seller?.id == userId
@@ -594,6 +611,7 @@ private fun BookDetailScreen(modifier: Modifier, book: BookDto, authenticated: B
         item { Text(book.title, fontSize = 26.sp, fontWeight = FontWeight.Bold); Text(book.author); Text("₹" + String.format(java.util.Locale.ROOT, "%.2f", book.price), color = Blue, fontSize = 24.sp) }
         item { Text(book.condition + " · " + book.category + " · " + book.status); Text("Stock: " + book.stock); Text(book.description) }
         item { Text("Seller", fontWeight = FontWeight.Bold); Text(book.seller?.shopName?.takeIf { it.isNotBlank() } ?: book.seller?.username.orEmpty()); Text("Pickup: " + book.addressLine) }
+        book.location?.let { point -> item { OutlinedButton(onClick = { openPickupMap(context, point.latitude, point.longitude) }, modifier = Modifier.fillMaxWidth()) { Text("Open pickup location in Maps") } } }
         item { OutlinedButton(onClick = onSave, modifier = Modifier.fillMaxWidth()) { Text(if (saved) "Remove from wishlist" else "Save to wishlist") } }
         if (authenticated && available) item {
             Button(onClick = onCart, modifier = Modifier.fillMaxWidth()) { Text(if (inCart) "Remove from cart" else "Add to cart") }
