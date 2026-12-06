@@ -3,6 +3,7 @@ package com.bookloop.app.ui
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.bookloop.app.data.AcademicDataDto
 import com.bookloop.app.data.BookDto
 import com.bookloop.app.data.BookLoopRepository
 import com.bookloop.app.data.UserDto
@@ -14,6 +15,7 @@ import kotlinx.coroutines.launch
 data class BookLoopUiState(
     val books: List<BookDto> = emptyList(),
     val wishlist: List<BookDto> = emptyList(),
+    val academic: AcademicDataDto? = null,
     val user: UserDto? = null,
     val loading: Boolean = false,
     val message: String? = null,
@@ -43,10 +45,11 @@ class BookLoopViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             repository.currentUser().onSuccess { user ->
                 _state.value = _state.value.copy(user = user, authenticated = user != null)
-                if (user != null) loadWishlist()
-            }.onFailure {
-                _state.value = _state.value.copy(authenticated = false)
-            }
+                if (user != null) {
+                    loadWishlist()
+                    loadAcademic()
+                }
+            }.onFailure { _state.value = _state.value.copy(authenticated = false) }
         }
     }
 
@@ -57,6 +60,7 @@ class BookLoopViewModel(application: Application) : AndroidViewModel(application
                 .onSuccess { user ->
                     _state.value = _state.value.copy(user = user, authenticated = true, loading = false, message = "Welcome, ${user.username}")
                     loadWishlist()
+                    loadAcademic()
                 }
                 .onFailure { _state.value = _state.value.copy(loading = false, message = it.message ?: "Login failed") }
         }
@@ -65,17 +69,21 @@ class BookLoopViewModel(application: Application) : AndroidViewModel(application
     fun logout() {
         viewModelScope.launch {
             repository.logout()
-            _state.value = _state.value.copy(user = null, wishlist = emptyList(), authenticated = false, message = "Signed out")
+            _state.value = BookLoopUiState(books = _state.value.books, message = "Signed out")
         }
     }
 
     fun loadWishlist() {
         viewModelScope.launch {
-            repository.wishlist().onSuccess {
-                _state.value = _state.value.copy(wishlist = it)
-            }.onFailure {
-                _state.value = _state.value.copy(message = it.message ?: "Unable to load wishlist")
-            }
+            repository.wishlist().onSuccess { _state.value = _state.value.copy(wishlist = it) }
+                .onFailure { _state.value = _state.value.copy(message = it.message ?: "Unable to load wishlist") }
+        }
+    }
+
+    fun loadAcademic() {
+        viewModelScope.launch {
+            repository.academicBooks().onSuccess { _state.value = _state.value.copy(academic = it) }
+                .onFailure { _state.value = _state.value.copy(message = it.message ?: "Unable to load academic books") }
         }
     }
 
@@ -84,17 +92,13 @@ class BookLoopViewModel(application: Application) : AndroidViewModel(application
             val exists = _state.value.wishlist.any { it.id == book.id }
             repository.setWishlist(book.id, !exists)
                 .onSuccess {
-                    if (exists) {
-                        _state.value = _state.value.copy(wishlist = _state.value.wishlist.filterNot { it.id == book.id }, message = "Removed from wishlist")
+                    _state.value = if (exists) {
+                        _state.value.copy(wishlist = _state.value.wishlist.filterNot { it.id == book.id }, message = "Removed from wishlist")
                     } else {
-                        _state.value = _state.value.copy(wishlist = _state.value.wishlist + book, message = "Saved to wishlist")
+                        _state.value.copy(wishlist = _state.value.wishlist + book, message = "Saved to wishlist")
                     }
                 }
                 .onFailure { _state.value = _state.value.copy(message = it.message ?: "Wishlist update failed") }
         }
-    }
-
-    fun clearMessage() {
-        _state.value = _state.value.copy(message = null)
     }
 }
