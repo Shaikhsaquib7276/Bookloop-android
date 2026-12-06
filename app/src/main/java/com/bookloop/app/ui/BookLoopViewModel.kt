@@ -9,6 +9,7 @@ import com.bookloop.app.data.BookDto
 import com.bookloop.app.data.NotificationsDataDto
 import com.bookloop.app.data.ExchangeBrowseDto
 import com.bookloop.app.data.ExchangeDto
+import com.bookloop.app.data.OrderDto
 import com.bookloop.app.data.ReservationsDataDto
 import com.bookloop.app.data.ProfileUpdateRequest
 import com.bookloop.app.data.BookLoopRepository
@@ -27,6 +28,7 @@ data class BookLoopUiState(
     val notifications: NotificationsDataDto = NotificationsDataDto(),
     val exchangeBrowse: ExchangeBrowseDto = ExchangeBrowseDto(),
     val exchanges: List<ExchangeDto> = emptyList(),
+    val orders: List<OrderDto> = emptyList(),
     val user: UserDto? = null,
     val loading: Boolean = false,
     val message: String? = null,
@@ -61,6 +63,7 @@ class BookLoopViewModel(application: Application) : AndroidViewModel(application
                     loadAcademic()
                     loadReservations()
                     loadNotifications()
+                    loadOrders()
                 }
             }.onFailure { _state.value = _state.value.copy(authenticated = false) }
         }
@@ -96,6 +99,14 @@ class BookLoopViewModel(application: Application) : AndroidViewModel(application
 
 
 
+
+
+    fun loadOrders() {
+        viewModelScope.launch {
+            repository.orders().onSuccess { _state.value = _state.value.copy(orders = it) }
+                .onFailure { _state.value = _state.value.copy(message = it.message ?: "Unable to load orders") }
+        }
+    }
 
     fun loadExchanges() {
         viewModelScope.launch {
