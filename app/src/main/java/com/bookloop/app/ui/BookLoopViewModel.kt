@@ -17,6 +17,7 @@ data class BookLoopUiState(
     val books: List<BookDto> = emptyList(),
     val wishlist: List<BookDto> = emptyList(),
     val academic: AcademicDataDto? = null,
+    val nearbyBooks: List<BookDto> = emptyList(),
     val user: UserDto? = null,
     val loading: Boolean = false,
     val message: String? = null,
@@ -81,6 +82,16 @@ class BookLoopViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+
+
+    fun loadNearby(latitude: Double, longitude: Double, radius: Int) {
+        viewModelScope.launch {
+            _state.value = _state.value.copy(loading = true, message = null)
+            repository.nearbyBooks(latitude, longitude, radius)
+                .onSuccess { _state.value = _state.value.copy(nearbyBooks = it, loading = false, message = null) }
+                .onFailure { _state.value = _state.value.copy(loading = false, message = it.message ?: "Unable to load nearby books") }
+        }
+    }
 
     fun createBook(
         title: String, author: String, description: String, price: String,
