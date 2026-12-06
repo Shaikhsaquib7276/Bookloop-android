@@ -1,6 +1,10 @@
 package com.bookloop.app.ui
 
 import android.net.Uri
+import android.app.Activity
+import android.content.Intent
+import com.bookloop.app.BuildConfig
+import com.bookloop.app.RazorpayTestActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -44,6 +48,16 @@ fun BookLoopApp(vm: BookLoopViewModel = viewModel()) {
     var detail by remember { mutableStateOf<BookDto?>(null) }
     var editBook by remember { mutableStateOf<BookDto?>(null) }
     var cart by remember(state.user?.id) { mutableStateOf<List<BookDto>>(emptyList()) }
+    val context = LocalContext.current
+    var checkoutMessage by remember { mutableStateOf("") }
+    val checkout = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val paidIds = result.data?.getStringArrayListExtra("bookIds").orEmpty()
+            cart = cart.filterNot { it.id in paidIds }
+            checkoutMessage = "Test payment verified by the server."
+            vm.loadOrders()
+        } else checkoutMessage = "Checkout not confirmed. Check My Orders before retrying."
+    }
     BackHandler(enabled = detail != null || tab !in listOf("Home", "Explore", "Nearby", "Sell", "Academic", "Wishlist", "Profile")) {
         if (detail != null) detail = null else tab = "Profile"
     }
@@ -114,39 +128,43 @@ fun BookLoopApp(vm: BookLoopViewModel = viewModel()) {
             "Nearby" -> NearbyScreen(Modifier.padding(padding), state.nearbyBooks, state.loading, state.message, vm::loadNearby, { book -> if (state.authenticated) vm.toggleWishlist(book) else tab = "Profile" }, state.wishlist.map { it.id }.toSet(), { detail = it })
             "Sell" -> if (state.authenticated) {
                 CreateListingScreen(Modifier.padding(padding), state.loading, state.message, state.user?.accountType == "shop", null, vm::createBook)
-            } else { LoginScreen(Modifier.padding(padding), state.loading, state.message, vm::login) }
+            } else { LoginScreen(Modifier.padding(padding), state.loading, state.message, vm::login, { tab = "Register" }) }
             "Wishlist" -> if (state.authenticated) {
                 LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     item { Text("Your Wishlist", fontSize = 23.sp, fontWeight = FontWeight.Bold) }
                     if (state.wishlist.isEmpty()) item { Text("No saved books yet.", color = Muted) }
                     items(state.wishlist, key = { it.id }) { book -> BookCard(book, true, onOpen = { detail = book }) { vm.toggleWishlist(book) } }
                 }
-            } else { LoginScreen(Modifier.padding(padding), state.loading, state.message, vm::login) }
+            } else { LoginScreen(Modifier.padding(padding), state.loading, state.message, vm::login, { tab = "Register" }) }
             "Admin" -> if (state.user?.role == "admin") AdminManagementScreen(Modifier.padding(padding), state.user!!.id) else Text("Administrator access required.", modifier = Modifier.padding(padding))
             "Academic Management" -> if (state.authenticated && state.user?.accountType == "student") AcademicManagementScreen(Modifier.padding(padding), { detail = it }) else Text("Student account required.", modifier = Modifier.padding(padding))
-            "Cart" -> CartScreen(Modifier.padding(padding), cart, { cart = cart.filterNot { item -> item.id == it } }, { detail = it })
+            "Cart" -> CartScreen(Modifier.padding(padding), cart, { cart = cart.filterNot { item -> item.id == it } }, { detail = it }, checkoutMessage, state.authenticated) {
+                checkoutMessage = ""
+                checkout.launch(Intent(context, RazorpayTestActivity::class.java).putStringArrayListExtra("bookIds", ArrayList(cart.map { it.id })))
+            }
+            "Register" -> RegisterScreen(Modifier.padding(padding), { user -> vm.onRegistered(user); tab = "Profile" }, { tab = "Profile" })
             "Edit Profile" -> if (state.authenticated && state.user != null) {
                 EditProfileScreen(Modifier.padding(padding), state.user!!, state.message, vm::updateProfile)
-            } else { LoginScreen(Modifier.padding(padding), state.loading, state.message, vm::login) }
+            } else { LoginScreen(Modifier.padding(padding), state.loading, state.message, vm::login, { tab = "Register" }) }
             "Edit Listing" -> if (state.authenticated && editBook != null) {
                 val book = editBook!!
                 CreateListingScreen(Modifier.padding(padding), state.loading, state.message, state.user?.accountType == "shop", book) { title, author, description, price, condition, category, address, lat, lng, photo, stock -> vm.updateListing(book.id, title, author, description, price, condition, category, address, lat, lng, photo, stock) }
             } else Text("Choose your listing first.", modifier = Modifier.padding(padding))
             "My Listings" -> if (state.authenticated) {
                 MyListingsScreen(Modifier.padding(padding), state.myListings, state.message, vm::deleteListing, { editBook = it; tab = "Edit Listing" })
-            } else { LoginScreen(Modifier.padding(padding), state.loading, state.message, vm::login) }
+            } else { LoginScreen(Modifier.padding(padding), state.loading, state.message, vm::login, { tab = "Register" }) }
             "Orders" -> if (state.authenticated) {
                 OrdersScreen(Modifier.padding(padding), state.orders)
-            } else { LoginScreen(Modifier.padding(padding), state.loading, state.message, vm::login) }
+            } else { LoginScreen(Modifier.padding(padding), state.loading, state.message, vm::login, { tab = "Register" }) }
             "Exchanges" -> if (state.authenticated) {
                 ExchangeScreen(Modifier.padding(padding), state.exchangeBrowse, state.exchanges, state.message, vm::createExchange, vm::respondExchange, vm::confirmExchange, state.user?.id, vm::cancelExchange)
-            } else { LoginScreen(Modifier.padding(padding), state.loading, state.message, vm::login) }
+            } else { LoginScreen(Modifier.padding(padding), state.loading, state.message, vm::login, { tab = "Register" }) }
             "Reservations" -> if (state.authenticated) {
                 ReservationsScreen(Modifier.padding(padding), state.reservations, state.message, vm::respondToReservation)
-            } else { LoginScreen(Modifier.padding(padding), state.loading, state.message, vm::login) }
+            } else { LoginScreen(Modifier.padding(padding), state.loading, state.message, vm::login, { tab = "Register" }) }
             "Notifications" -> if (state.authenticated) {
                 NotificationsScreen(Modifier.padding(padding), state.notifications, vm::markNotificationRead)
-            } else { LoginScreen(Modifier.padding(padding), state.loading, state.message, vm::login) }
+            } else { LoginScreen(Modifier.padding(padding), state.loading, state.message, vm::login, { tab = "Register" }) }
             "Profile" -> if (state.authenticated) {
                 Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Your Profile", fontSize = 23.sp, fontWeight = FontWeight.Bold)
@@ -164,7 +182,7 @@ fun BookLoopApp(vm: BookLoopViewModel = viewModel()) {
                     if (state.user?.role == "admin") OutlinedButton(onClick = { tab = "Admin" }, modifier = Modifier.fillMaxWidth()) { Text("Admin dashboard") }
                     Button(onClick = vm::logout) { Text("Sign out") }
                 }
-            } else { LoginScreen(Modifier.padding(padding), state.loading, state.message, vm::login) }
+            } else { LoginScreen(Modifier.padding(padding), state.loading, state.message, vm::login, { tab = "Register" }) }
             else -> if (state.authenticated) {
                 AcademicResultsScreen(Modifier.padding(padding), state.academic, state.loading, { detail = it }, { tab = "Academic Management" })
             } else {
@@ -577,7 +595,7 @@ private fun BookCard(book: BookDto, saved: Boolean, onOpen: (() -> Unit)? = null
 }
 
 @Composable
-private fun LoginScreen(modifier: Modifier, loading: Boolean, message: String?, onLogin: (String, String) -> Unit) {
+private fun LoginScreen(modifier: Modifier, loading: Boolean, message: String?, onLogin: (String, String) -> Unit, onRegister: () -> Unit) {
     var username by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     Column(modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center) {
@@ -590,6 +608,7 @@ private fun LoginScreen(modifier: Modifier, loading: Boolean, message: String?, 
             Text(if (loading) "Signing in..." else "Sign in")
         }
         message?.let { Text(it, color = Blue) }
+        TextButton(onClick = onRegister) { Text("Create a student or bookshop account") }
     }
 }
 
@@ -623,7 +642,7 @@ private fun BookDetailScreen(modifier: Modifier, book: BookDto, authenticated: B
 }
 
 @Composable
-private fun CartScreen(modifier: Modifier, books: List<BookDto>, onRemove: (String) -> Unit, onOpen: (BookDto) -> Unit) {
+private fun CartScreen(modifier: Modifier, books: List<BookDto>, onRemove: (String) -> Unit, onOpen: (BookDto) -> Unit, message: String, authenticated: Boolean, onCheckout: () -> Unit) {
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { Text("Your Cart", fontSize = 25.sp, fontWeight = FontWeight.Bold) }
         if (books.isEmpty()) item { Text("Your cart is empty.") }
@@ -637,6 +656,10 @@ private fun CartScreen(modifier: Modifier, books: List<BookDto>, onRemove: (Stri
             }
         }
         item { Text("Estimated total: ₹" + String.format(java.util.Locale.ROOT, "%.2f", books.sumOf { it.price }), fontWeight = FontWeight.Bold) }
-        item { Text("Cart preview only. Payment checkout is not enabled in this build.", color = Muted) }
+        item {
+            if (BuildConfig.ENABLE_RAZORPAY_TEST) Button(onClick = onCheckout, enabled = authenticated && books.isNotEmpty() && books.size <= 20, modifier = Modifier.fillMaxWidth()) { Text("Pay with Razorpay (sandbox)") }
+            else Text("Test checkout is disabled. Configure the backend sandbox credentials and ENABLE_RAZORPAY_TEST to test it.", color = Muted)
+            if (message.isNotBlank()) Text(message)
+        }
     }
 }
