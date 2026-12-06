@@ -54,7 +54,9 @@ class BookLoopViewModel(application: Application) : AndroidViewModel(application
                 _state.value = _state.value.copy(user = user, authenticated = user != null)
                 if (user != null) {
                     loadWishlist()
-                    loadAcademic()\n                    loadReservations()\n                    loadNotifications()
+                    loadAcademic()
+                    loadReservations()
+                    loadNotifications()
                 }
             }.onFailure { _state.value = _state.value.copy(authenticated = false) }
         }
