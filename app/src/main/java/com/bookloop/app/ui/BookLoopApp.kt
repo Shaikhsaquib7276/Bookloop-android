@@ -121,6 +121,120 @@ fun BookLoopApp(vm: BookLoopViewModel = viewModel()) {
     }
 }
 
+
+@Composable
+private fun AcademicResultsScreen(modifier: Modifier, academic: com.bookloop.app.data.AcademicDataDto?, loading: Boolean) {
+    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item { Text("Academic Book Finder", fontSize = 23.sp, fontWeight = FontWeight.Bold, color = Navy) }
+        if (academic == null && loading) item { CircularProgressIndicator() }
+        else if (academic == null) item { Text("Unable to load academic matches. Reopen this tab to retry.", color = Muted) }
+        else if (!academic.profileComplete) item { Text(academic.message ?: "Complete your academic profile on BookLoop to see matches.", color = Muted) }
+        else {
+            academic.summary?.let { summary ->
+                item {
+                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFEAF3FC))) {
+                        Column(Modifier.padding(16.dp)) {
+                            Text("${summary.available} / ${summary.required} books available", color = Blue, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                            Text("${summary.unavailable} subjects still need a book listing", color = Muted, fontSize = 12.sp)
+                        }
+                    }
+                }
+            }
+            items(academic.subjects, key = { it.id }) { subject ->
+                Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text(subject.subject, color = Navy, fontWeight = FontWeight.Bold)
+                        Text("${subject.subjectCode} · ${subject.title}", color = Muted, fontSize = 12.sp)
+                        Text(if (subject.available) "Available" else "Not listed yet", color = if (subject.available) Color(0xFF26734D) else Muted, fontSize = 12.sp)
+                        subject.listings.forEach { book -> Text("${book.title} · ₹${book.price.toInt()}", color = Blue, fontSize = 12.sp) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NearbyScreen(
+    modifier: Modifier, books: List<BookDto>, loading: Boolean, message: String?,
+    onSearch: (Double, Double, Int) -> Unit, onWishlist: (BookDto) -> Unit, savedIds: Set<String>
+) {
+    var latitude by remember { mutableStateOf("") }
+    var longitude by remember { mutableStateOf("") }
+    var radius by remember { mutableStateOf(10) }
+    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item { Text("Nearby Book Radar", fontSize = 23.sp, fontWeight = FontWeight.Bold, color = Navy); Text("Find books around a pickup location.", color = Muted, fontSize = 12.sp) }
+        item { OutlinedTextField(latitude, { latitude = it }, Modifier.fillMaxWidth(), label = { Text("Latitude") }, singleLine = true) }
+        item { OutlinedTextField(longitude, { longitude = it }, Modifier.fillMaxWidth(), label = { Text("Longitude") }, singleLine = true) }
+        item {
+            Text("Search radius", fontWeight = FontWeight.SemiBold)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(1, 5, 10, 20, 50).forEach { value -> FilterChip(selected = radius == value, onClick = { radius = value }, label = { Text("${value} km") }) }
+            }
+        }
+        item {
+            val lat = latitude.toDoubleOrNull()
+            val lng = longitude.toDoubleOrNull()
+            Button(onClick = { onSearch(lat!!, lng!!, radius) }, enabled = !loading && lat != null && lat in -90.0..90.0 && lng != null && lng in -180.0..180.0, modifier = Modifier.fillMaxWidth()) {
+                Text(if (loading) "Searching..." else "Find nearby books")
+            }
+        }
+        if (message != null) item { Text(message, color = Blue) }
+        if (books.isEmpty() && !loading) item { Text("Enter a pickup point and search to see nearby listings.", color = Muted) }
+        items(books, key = { it.id }) { book ->
+            Column {
+                BookCard(book, savedIds.contains(book.id)) { onWishlist(book) }
+                if (book.addressLine.isNotBlank()) Text("Pickup: ${book.addressLine}", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(start = 8.dp, top = 4.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun CreateListingScreen(
+    modifier: Modifier, loading: Boolean, message: String?,
+    onPublish: (String, String, String, String, String, String, String, String, String, Uri?) -> Unit
+) {
+    var title by remember { mutableStateOf("") }
+    var author by remember { mutableStateOf("") }
+    var description by remember { mutableStateOf("") }
+    var price by remember { mutableStateOf("") }
+    var condition by remember { mutableStateOf("Good") }
+    var category by remember { mutableStateOf("Other") }
+    var address by remember { mutableStateOf("") }
+    var latitude by remember { mutableStateOf("") }
+    var longitude by remember { mutableStateOf("") }
+    var photo by remember { mutableStateOf<Uri?>(null) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { photo = it }
+    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item { Text("Sell a Book", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Navy); Text("Add accurate details so another reader can find your book.", color = Muted, fontSize = 12.sp) }
+        item { OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth(), label = { Text("Book title") }, singleLine = true) }
+        item { OutlinedTextField(author, { author = it }, Modifier.fillMaxWidth(), label = { Text("Author") }, singleLine = true) }
+        item { OutlinedTextField(description, { description = it }, Modifier.fillMaxWidth(), label = { Text("Description") }, minLines = 3) }
+        item { OutlinedTextField(price, { price = it }, Modifier.fillMaxWidth(), label = { Text("Price (₹)") }, singleLine = true) }
+        item {
+            Text("Condition", fontWeight = FontWeight.SemiBold)
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                listOf("New", "Like New", "Good", "Fair", "Poor").forEach { value -> FilterChip(selected = condition == value, onClick = { condition = value }, label = { Text(value, fontSize = 10.sp) }) }
+            }
+        }
+        item { OutlinedTextField(category, { category = it }, Modifier.fillMaxWidth(), label = { Text("Category") }, singleLine = true) }
+        item { OutlinedButton(onClick = { picker.launch("image/*") }, modifier = Modifier.fillMaxWidth()) { Text(if (photo == null) "Choose book photo" else "Photo selected ✓") } }
+        item { OutlinedTextField(address, { address = it }, Modifier.fillMaxWidth(), label = { Text("Pickup address") }, minLines = 2) }
+        item { OutlinedTextField(latitude, { latitude = it }, Modifier.fillMaxWidth(), label = { Text("Pickup latitude") }, singleLine = true) }
+        item { OutlinedTextField(longitude, { longitude = it }, Modifier.fillMaxWidth(), label = { Text("Pickup longitude") }, singleLine = true) }
+        item {
+            Button(
+                onClick = { onPublish(title, author, description, price, condition, category, address, latitude, longitude, photo) },
+                enabled = !loading && title.isNotBlank() && author.isNotBlank() && description.isNotBlank() && (price.toDoubleOrNull()?.let { it >= 0 } == true) && address.length >= 3 && latitude.toDoubleOrNull()?.let { it in -90.0..90.0 } == true && longitude.toDoubleOrNull()?.let { it in -180.0..180.0 } == true,
+                modifier = Modifier.fillMaxWidth()
+            ) { Text(if (loading) "Publishing..." else "Publish listing") }
+        }
+        if (message != null) item { Text(message, color = Blue) }
+        item { Text("Pickup coordinates are required for Nearby Book Radar. Copy them from a map for now.", color = Muted, fontSize = 11.sp) }
+    }
+}
+
 @Composable
 private fun BookCard(book: BookDto, saved: Boolean, onWishlist: () -> Unit) {
     Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
