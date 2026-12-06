@@ -1,16 +1,16 @@
 import java.util.Properties
 
-val localConfig = Properties().apply {
-    val configFile = rootProject.file("local.properties")
-    if (configFile.exists()) configFile.inputStream().use { load(it) }
-}
-val apiBaseUrl = localConfig.getProperty("BOOKLOOP_API_BASE_URL", "https://booklooop.onrender.com/api/v1/")
-
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
+
+val localConfig = Properties().apply {
+    val configFile = rootProject.file("local.properties")
+    if (configFile.exists()) configFile.inputStream().use { load(it) }
+}
+val apiBaseUrl = localConfig.getProperty("BOOKLOOP_API_BASE_URL", "https://booklooop.onrender.com/api/v1/")
 
 android {
     namespace = "com.bookloop.app"
