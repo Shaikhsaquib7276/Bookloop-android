@@ -21,6 +21,7 @@ import kotlinx.coroutines.launch
 
 data class BookLoopUiState(
     val books: List<BookDto> = emptyList(),
+    val myListings: List<BookDto> = emptyList(),
     val wishlist: List<BookDto> = emptyList(),
     val academic: AcademicDataDto? = null,
     val nearbyBooks: List<BookDto> = emptyList(),
@@ -100,6 +101,22 @@ class BookLoopViewModel(application: Application) : AndroidViewModel(application
 
 
 
+
+
+    fun loadMyListings() {
+        viewModelScope.launch {
+            repository.myListings().onSuccess { _state.value = _state.value.copy(myListings = it) }
+                .onFailure { _state.value = _state.value.copy(message = it.message ?: "Unable to load listings") }
+        }
+    }
+
+    fun deleteListing(id: String) {
+        viewModelScope.launch {
+            repository.deleteBook(id).onSuccess {
+                _state.value = _state.value.copy(myListings = _state.value.myListings.filterNot { it.id == id }, message = "Listing deleted")
+            }.onFailure { _state.value = _state.value.copy(message = it.message ?: "Unable to delete listing") }
+        }
+    }
 
     fun loadOrders() {
         viewModelScope.launch {
