@@ -57,6 +57,27 @@ interface BookLoopApi {
         @Part image: MultipartBody.Part?
     ): ApiEnvelope<BookDataDto>
 
+    @GET("me/reservations")
+    suspend fun reservations(): ApiEnvelope<ReservationsDataDto>
+
+    @POST("reservations")
+    suspend fun createReservation(@Body body: Map<String, String>): ApiEnvelope<ReservationDataDto>
+
+    @POST("reservations/{id}/respond")
+    suspend fun respondReservation(@Path("id") id: String, @Body body: Map<String, String>): ApiEnvelope<ReservationDataDto>
+
+    @GET("notifications")
+    suspend fun notifications(): ApiEnvelope<NotificationsDataDto>
+
+    @PUT("notifications/{id}/read")
+    suspend fun markNotificationRead(@Path("id") id: String): ApiEnvelope<Unit>
+
+    @PUT("notifications/read-all")
+    suspend fun markAllNotificationsRead(): ApiEnvelope<Unit>
+
+    @PUT("me/profile")
+    suspend fun updateProfile(@Body request: ProfileUpdateRequest): ApiEnvelope<UserDataDto>
+
     @GET("academic/books")
     suspend fun academicBooks(): ApiEnvelope<AcademicDataDto>
 
