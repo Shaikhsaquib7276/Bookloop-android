@@ -109,9 +109,13 @@ fun BookLoopApp(vm: BookLoopViewModel = viewModel()) {
                     Button(onClick = vm::logout) { Text("Sign out") }
                 }
             } else { LoginScreen(Modifier.padding(padding), state.loading, state.message, vm::login) }
-            else -> Column(Modifier.fillMaxSize().padding(padding).padding(24.dp), verticalArrangement = Arrangement.Center) {
-                Text("Academic Book Finder", fontSize = 23.sp, fontWeight = FontWeight.Bold)
-                Text(if (state.authenticated) "Verified semester book matching is available through your BookLoop account. The full subject-by-subject screen is being added next." else "Sign in to access your academic book finder.", color = Muted)
+            else -> if (state.authenticated) {
+                AcademicResultsScreen(Modifier.padding(padding), state.academic, state.loading)
+            } else {
+                Column(Modifier.fillMaxSize().padding(padding).padding(24.dp), verticalArrangement = Arrangement.Center) {
+                    Text("Academic Book Finder", fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                    Text("Sign in to access your verified semester book matches.", color = Muted)
+                }
             }
         }
     }
