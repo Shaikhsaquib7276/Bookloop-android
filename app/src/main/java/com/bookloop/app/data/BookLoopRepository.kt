@@ -118,6 +118,53 @@ class BookLoopRepository(context: Context) {
         }
     }
 
+
+    suspend fun reservations(): Result<ReservationsDataDto> = withContext(Dispatchers.IO) {
+        runCatching {
+            val response = api.reservations()
+            if (!response.success) error(response.message ?: "Unable to load reservations")
+            response.data ?: ReservationsDataDto()
+        }
+    }
+
+    suspend fun createReservation(bookId: String): Result<ReservationDto> = withContext(Dispatchers.IO) {
+        runCatching {
+            val response = api.createReservation(mapOf("bookId" to bookId))
+            if (!response.success) error(response.message ?: "Unable to request this book")
+            response.data?.reservation ?: error("Reservation response was empty")
+        }
+    }
+
+    suspend fun respondReservation(id: String, accept: Boolean): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            val response = api.respondReservation(id, mapOf("action" to if (accept) "accept" else "reject"))
+            if (!response.success) error(response.message ?: "Unable to update reservation")
+        }
+    }
+
+    suspend fun notifications(): Result<NotificationsDataDto> = withContext(Dispatchers.IO) {
+        runCatching {
+            val response = api.notifications()
+            if (!response.success) error(response.message ?: "Unable to load notifications")
+            response.data ?: NotificationsDataDto()
+        }
+    }
+
+    suspend fun markNotificationRead(id: String): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            val response = api.markNotificationRead(id)
+            if (!response.success) error(response.message ?: "Unable to mark notification")
+        }
+    }
+
+    suspend fun updateProfile(request: ProfileUpdateRequest): Result<UserDto> = withContext(Dispatchers.IO) {
+        runCatching {
+            val response = api.updateProfile(request)
+            if (!response.success) error(response.message ?: "Unable to update profile")
+            response.data?.user ?: error("Profile response was empty")
+        }
+    }
+
     suspend fun academicBooks(): Result<AcademicDataDto> = withContext(Dispatchers.IO) {
         runCatching {
             val response = api.academicBooks()
