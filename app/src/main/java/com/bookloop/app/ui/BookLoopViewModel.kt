@@ -83,6 +83,12 @@ class BookLoopViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun onRegistered(user: UserDto) {
+        _state.value = _state.value.copy(user = user, authenticated = true, loading = false, message = "Welcome, " + user.username)
+        loadWishlist()
+        if (user.accountType == "student") loadAcademic()
+    }
+
     fun logout() {
         viewModelScope.launch {
             repository.logout()
