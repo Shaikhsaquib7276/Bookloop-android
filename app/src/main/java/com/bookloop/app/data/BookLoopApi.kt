@@ -7,6 +7,11 @@ import retrofit2.http.GET
 import retrofit2.http.POST
 import retrofit2.http.PUT
 import retrofit2.http.Path
+import retrofit2.http.Multipart
+import retrofit2.http.Part
+import retrofit2.http.PartMap
+import okhttp3.RequestBody
+import okhttp3.MultipartBody
 import retrofit2.http.Query
 
 interface BookLoopApi {
@@ -44,6 +49,13 @@ interface BookLoopApi {
 
     @DELETE("me/wishlist/{bookId}")
     suspend fun removeWishlist(@Path("bookId") id: String): ApiEnvelope<Unit>
+
+    @Multipart
+    @POST("books")
+    suspend fun createBook(
+        @PartMap fields: Map<String, @JvmSuppressWildcards RequestBody>,
+        @Part image: MultipartBody.Part?
+    ): ApiEnvelope<BookDataDto>
 
     @GET("academic/books")
     suspend fun academicBooks(): ApiEnvelope<AcademicDataDto>
