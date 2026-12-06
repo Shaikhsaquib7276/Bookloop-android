@@ -100,7 +100,13 @@ fun BookLoopApp(vm: BookLoopViewModel = viewModel()) {
                     items(state.wishlist, key = { it.id }) { BookCard(it, true) { vm.toggleWishlist(it) } }
                 }
             } else { LoginScreen(Modifier.padding(padding), state.loading, state.message, vm::login) }
-            "Reservations" -> if (state.authenticated) {\n                ReservationsScreen(Modifier.padding(padding), state.reservations, state.message, vm::respondToReservation)\n            } else { LoginScreen(Modifier.padding(padding), state.loading, state.message, vm::login) }\n            "Notifications" -> if (state.authenticated) {\n                NotificationsScreen(Modifier.padding(padding), state.notifications, vm::markNotificationRead)\n            } else { LoginScreen(Modifier.padding(padding), state.loading, state.message, vm::login) }\n            "Profile" -> if (state.authenticated) {
+            "Reservations" -> if (state.authenticated) {
+                ReservationsScreen(Modifier.padding(padding), state.reservations, state.message, vm::respondToReservation)
+            } else { LoginScreen(Modifier.padding(padding), state.loading, state.message, vm::login) }
+            "Notifications" -> if (state.authenticated) {
+                NotificationsScreen(Modifier.padding(padding), state.notifications, vm::markNotificationRead)
+            } else { LoginScreen(Modifier.padding(padding), state.loading, state.message, vm::login) }
+            "Profile" -> if (state.authenticated) {
                 Column(Modifier.fillMaxSize().padding(padding).padding(24.dp), verticalArrangement = Arrangement.Center) {
                     Text("Your Profile", fontSize = 23.sp, fontWeight = FontWeight.Bold)
                     Text(state.user?.username ?: "")
