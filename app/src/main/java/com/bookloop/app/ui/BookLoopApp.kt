@@ -100,7 +100,13 @@ fun BookLoopApp(vm: BookLoopViewModel = viewModel()) {
                     items(state.wishlist, key = { it.id }) { BookCard(it, true) { vm.toggleWishlist(it) } }
                 }
             } else { LoginScreen(Modifier.padding(padding), state.loading, state.message, vm::login) }
-            "Orders" -> if (state.authenticated) {\n                OrdersScreen(Modifier.padding(padding), state.orders)\n            } else { LoginScreen(Modifier.padding(padding), state.loading, state.message, vm::login) }\n            "Exchanges" -> if (state.authenticated) {\n                ExchangeScreen(Modifier.padding(padding), state.exchangeBrowse, state.exchanges, state.message, vm::createExchange, vm::respondExchange, vm::confirmExchange)\n            } else { LoginScreen(Modifier.padding(padding), state.loading, state.message, vm::login) }\n            "Reservations" -> if (state.authenticated) {
+            "Orders" -> if (state.authenticated) {
+                OrdersScreen(Modifier.padding(padding), state.orders)
+            } else { LoginScreen(Modifier.padding(padding), state.loading, state.message, vm::login) }
+            "Exchanges" -> if (state.authenticated) {
+                ExchangeScreen(Modifier.padding(padding), state.exchangeBrowse, state.exchanges, state.message, vm::createExchange, vm::respondExchange, vm::confirmExchange)
+            } else { LoginScreen(Modifier.padding(padding), state.loading, state.message, vm::login) }
+            "Reservations" -> if (state.authenticated) {
                 ReservationsScreen(Modifier.padding(padding), state.reservations, state.message, vm::respondToReservation)
             } else { LoginScreen(Modifier.padding(padding), state.loading, state.message, vm::login) }
             "Notifications" -> if (state.authenticated) {
