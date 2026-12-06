@@ -1,3 +1,11 @@
+import java.util.Properties
+
+val localConfig = Properties().apply {
+    val configFile = rootProject.file("local.properties")
+    if (configFile.exists()) configFile.inputStream().use { load(it) }
+}
+val apiBaseUrl = localConfig.getProperty("BOOKLOOP_API_BASE_URL", "https://booklooop.onrender.com/api/v1/")
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -16,7 +24,13 @@ android {
         versionName = "0.2.0"
     }
 
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
+    defaultConfig {
+        buildConfigField("String", "BOOKLOOP_API_BASE_URL", "\\"$apiBaseUrl\\"")
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
