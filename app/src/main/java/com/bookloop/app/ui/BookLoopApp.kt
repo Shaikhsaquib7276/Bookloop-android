@@ -18,6 +18,10 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.launch
+import com.bookloop.app.data.ApiClient
+import com.bookloop.app.data.SubjectPairDto
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -106,7 +110,7 @@ fun BookLoopApp(vm: BookLoopViewModel = viewModel()) {
                     BookCard(book, state.wishlist.any { it.id == book.id }, onOpen = { detail = book }) { if (state.authenticated) vm.toggleWishlist(book) else tab = "Profile" }
                 }
             }
-            "Nearby" -> NearbyScreen(Modifier.padding(padding), state.nearbyBooks, state.loading, state.message, vm::loadNearby, { book -> vm.toggleWishlist(book) }, state.wishlist.map { it.id }.toSet())
+            "Nearby" -> NearbyScreen(Modifier.padding(padding), state.nearbyBooks, state.loading, state.message, vm::loadNearby, { book -> if (state.authenticated) vm.toggleWishlist(book) else tab = "Profile" }, state.wishlist.map { it.id }.toSet(), { detail = it })
             "Sell" -> if (state.authenticated) {
                 CreateListingScreen(Modifier.padding(padding), state.loading, state.message, vm::createBook)
             } else { LoginScreen(Modifier.padding(padding), state.loading, state.message, vm::login) }
@@ -117,6 +121,8 @@ fun BookLoopApp(vm: BookLoopViewModel = viewModel()) {
                     items(state.wishlist, key = { it.id }) { book -> BookCard(book, true, onOpen = { detail = book }) { vm.toggleWishlist(book) } }
                 }
             } else { LoginScreen(Modifier.padding(padding), state.loading, state.message, vm::login) }
+            "Admin" -> if (state.user?.role == "admin") AdminManagementScreen(Modifier.padding(padding), state.user!!.id) else Text("Administrator access required.", modifier = Modifier.padding(padding))
+            "Academic Management" -> if (state.authenticated && state.user?.accountType == "student") AcademicManagementScreen(Modifier.padding(padding), { detail = it }) else Text("Student account required.", modifier = Modifier.padding(padding))
             "Cart" -> CartScreen(Modifier.padding(padding), cart, { cart = cart.filterNot { item -> item.id == it } }, { detail = it })
             "Edit Profile" -> if (state.authenticated && state.user != null) {
                 EditProfileScreen(Modifier.padding(padding), state.user!!, state.message, vm::updateProfile)
@@ -149,11 +155,13 @@ fun BookLoopApp(vm: BookLoopViewModel = viewModel()) {
                     OutlinedButton(onClick = { tab = "Exchanges"; vm.loadExchanges() }, modifier = Modifier.fillMaxWidth()) { Text("Book exchange") }
                     OutlinedButton(onClick = { tab = "Notifications"; vm.loadNotifications() }, modifier = Modifier.fillMaxWidth()) { Text("Notifications (" + state.notifications.unreadCount + ")") }
                     OutlinedButton(onClick = { tab = "Cart" }, modifier = Modifier.fillMaxWidth()) { Text("Cart (" + cart.size + ")") }
+                    if (state.user?.accountType == "student") OutlinedButton(onClick = { tab = "Academic Management" }, modifier = Modifier.fillMaxWidth()) { Text("Academic requests and purchased books") }
+                    if (state.user?.role == "admin") OutlinedButton(onClick = { tab = "Admin" }, modifier = Modifier.fillMaxWidth()) { Text("Admin dashboard") }
                     Button(onClick = vm::logout) { Text("Sign out") }
                 }
             } else { LoginScreen(Modifier.padding(padding), state.loading, state.message, vm::login) }
             else -> if (state.authenticated) {
-                AcademicResultsScreen(Modifier.padding(padding), state.academic, state.loading)
+                AcademicResultsScreen(Modifier.padding(padding), state.academic, state.loading, { detail = it }, { tab = "Academic Management" })
             } else {
                 Column(Modifier.fillMaxSize().padding(padding).padding(24.dp), verticalArrangement = Arrangement.Center) {
                     Text("Academic Book Finder", fontSize = 23.sp, fontWeight = FontWeight.Bold)
@@ -179,7 +187,8 @@ private fun EditProfileScreen(
 ) {
     var username by remember { mutableStateOf(user.username) }
     var email by remember { mutableStateOf(user.email) }
-    var phone by remember { mutableStateOf(user.phone) }
+    val phone = user.phone
+    var subjects by remember(user.id) { mutableStateOf(user.academicSubjects.joinToString("\n") { it.subject + " | " + it.subjectCode }) }
     var city by remember { mutableStateOf(user.city) }
     var college by remember { mutableStateOf(user.college) }
     var degree by remember { mutableStateOf(user.degree) }
@@ -191,7 +200,7 @@ private fun EditProfileScreen(
         item { Text("Edit Profile", fontSize = 23.sp, fontWeight = FontWeight.Bold, color = Navy) }
         item { OutlinedTextField(username, { username = it }, Modifier.fillMaxWidth(), label = { Text("Username") }, singleLine = true) }
         item { OutlinedTextField(email, { email = it }, Modifier.fillMaxWidth(), label = { Text("Email") }, singleLine = true) }
-        item { OutlinedTextField(phone, { phone = it }, Modifier.fillMaxWidth(), label = { Text("Phone") }, singleLine = true) }
+        item { OutlinedTextField(phone, {}, Modifier.fillMaxWidth(), label = { Text("Verified phone") }, readOnly = true, singleLine = true) }
         item { OutlinedTextField(city, { city = it }, Modifier.fillMaxWidth(), label = { Text("City") }, singleLine = true) }
         if (user.accountType == "student") {
             item { OutlinedTextField(college, { college = it }, Modifier.fillMaxWidth(), label = { Text("College") }, singleLine = true) }
@@ -200,21 +209,23 @@ private fun EditProfileScreen(
             item { OutlinedTextField(academicYear, { academicYear = it }, Modifier.fillMaxWidth(), label = { Text("Academic year") }, singleLine = true) }
             item { OutlinedTextField(year, { year = it }, Modifier.fillMaxWidth(), label = { Text("Year number") }, singleLine = true) }
             item { OutlinedTextField(semester, { semester = it }, Modifier.fillMaxWidth(), label = { Text("Semester") }, singleLine = true) }
+            item { OutlinedTextField(subjects, { subjects = it }, Modifier.fillMaxWidth(), label = { Text("Subjects (one Subject | Code per line)") }, minLines = 3) }
         }
         item {
             Button(
                 onClick = {
                     onSave(com.bookloop.app.data.ProfileUpdateRequest(
                         username, email, phone, city, college, degree, course, academicYear,
-                        year.toIntOrNull(), semester.toIntOrNull()
+                        year.toIntOrNull(), semester.toIntOrNull(),
+                        if (user.accountType == "student") subjects.lines().filter { it.isNotBlank() }.map { line -> SubjectPairDto(line.substringBefore("|").trim(), line.substringAfter("|", "").trim()) } else null
                     ))
                 },
-                enabled = username.length >= 3 && email.contains("@"),
+                enabled = username.length >= 3 && email.contains("@") && (user.accountType != "student" || subjects.lines().filter { it.isNotBlank() }.all { it.substringBefore("|").isNotBlank() && it.substringAfter("|", "").isNotBlank() }),
                 modifier = Modifier.fillMaxWidth()
             ) { Text("Save profile") }
         }
         if (message != null) item { Text(message, color = Blue) }
-        item { Text("Academic subject names and subject codes can be managed from the website profile for now.", color = Muted, fontSize = 11.sp) }
+        item { Text("Example: Database Management Systems | CS501", color = Muted, fontSize = 11.sp) }
     }
 }
 
@@ -405,9 +416,14 @@ private fun NotificationsScreen(
 }
 
 @Composable
-private fun AcademicResultsScreen(modifier: Modifier, academic: com.bookloop.app.data.AcademicDataDto?, loading: Boolean) {
+private fun AcademicResultsScreen(modifier: Modifier, academic: com.bookloop.app.data.AcademicDataDto?, loading: Boolean, onOpen: (BookDto) -> Unit, onManage: () -> Unit) {
+    val context = LocalContext.current
+    val api = remember(context) { ApiClient.create(context.applicationContext) }
+    val scope = rememberCoroutineScope()
+    var requesting by remember { mutableStateOf(false) }
+    var requestMessage by remember { mutableStateOf("") }
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item { Text("Academic Book Finder", fontSize = 23.sp, fontWeight = FontWeight.Bold, color = Navy) }
+        item { Text("Academic Book Finder", fontSize = 23.sp, fontWeight = FontWeight.Bold, color = Navy); OutlinedButton(onClick = onManage) { Text("My requests and books") }; if (requestMessage.isNotBlank()) Text(requestMessage) }
         if (academic == null && loading) item { CircularProgressIndicator() }
         else if (academic == null) item { Text("Unable to load academic matches. Reopen this tab to retry.", color = Muted) }
         else if (!academic.profileComplete) item { Text(academic.message ?: "Complete your academic profile on BookLoop to see matches.", color = Muted) }
@@ -428,7 +444,16 @@ private fun AcademicResultsScreen(modifier: Modifier, academic: com.bookloop.app
                         Text(subject.subject, color = Navy, fontWeight = FontWeight.Bold)
                         Text("${subject.subjectCode} · ${subject.title}", color = Muted, fontSize = 12.sp)
                         Text(if (subject.available) "Available" else "Not listed yet", color = if (subject.available) Color(0xFF26734D) else Muted, fontSize = 12.sp)
-                        subject.listings.forEach { book -> Text("${book.title} · ₹${book.price.toInt()}", color = Blue, fontSize = 12.sp) }
+                        subject.listings.forEach { book -> TextButton(onClick = { onOpen(book) }) { Text("${book.title} · ₹${book.price}") } }
+                        if (!subject.available) OutlinedButton(enabled = !requesting, onClick = {
+                            scope.launch {
+                                requesting = true
+                                try { val result = api.requestAcademic(subject.id); check(result.success) { result.message ?: "Request failed" }; requestMessage = "Book request submitted." }
+                                catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                                catch (e: Exception) { requestMessage = e.message ?: "Unable to request book" }
+                                finally { requesting = false }
+                            }
+                        }) { Text("Request this book") }
                     }
                 }
             }
@@ -439,7 +464,7 @@ private fun AcademicResultsScreen(modifier: Modifier, academic: com.bookloop.app
 @Composable
 private fun NearbyScreen(
     modifier: Modifier, books: List<BookDto>, loading: Boolean, message: String?,
-    onSearch: (Double, Double, Int) -> Unit, onWishlist: (BookDto) -> Unit, savedIds: Set<String>
+    onSearch: (Double, Double, Int) -> Unit, onWishlist: (BookDto) -> Unit, savedIds: Set<String>, onOpen: (BookDto) -> Unit
 ) {
     var latitude by remember { mutableStateOf("") }
     var longitude by remember { mutableStateOf("") }
@@ -465,7 +490,8 @@ private fun NearbyScreen(
         if (books.isEmpty() && !loading) item { Text("Enter a pickup point and search to see nearby listings.", color = Muted) }
         items(books, key = { it.id }) { book ->
             Column {
-                BookCard(book, savedIds.contains(book.id)) { onWishlist(book) }
+                BookCard(book, savedIds.contains(book.id), onOpen = { onOpen(book) }) { onWishlist(book) }
+                book.distanceKm?.let { Text(String.format(java.util.Locale.ROOT, "%.1f km away", it)) }
                 if (book.addressLine.isNotBlank()) Text("Pickup: ${book.addressLine}", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(start = 8.dp, top = 4.dp))
             }
         }
