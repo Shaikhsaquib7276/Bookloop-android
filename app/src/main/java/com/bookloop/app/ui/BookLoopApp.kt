@@ -1,5 +1,8 @@
 package com.bookloop.app.ui
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -32,12 +35,13 @@ fun BookLoopApp(vm: BookLoopViewModel = viewModel()) {
     Scaffold(
         bottomBar = {
             NavigationBar {
-                listOf("Home", "Explore", "Academic", "Wishlist", "Profile").forEach { name ->
+                listOf("Home", "Explore", "Sell", "Academic", "Wishlist", "Profile").forEach { name ->
                     val icon = when(name) {
                         "Home" -> Icons.Default.Home
                         "Explore" -> Icons.Default.Explore
                         "Academic" -> Icons.Default.School
                         "Wishlist" -> Icons.Default.Bookmark
+                        "Sell" -> Icons.Default.AddCircle
                         else -> Icons.Default.Person
                     }
                     NavigationBarItem(selected = tab == name, onClick = {
@@ -84,7 +88,7 @@ fun BookLoopApp(vm: BookLoopViewModel = viewModel()) {
                     BookCard(book, state.wishlist.any { it.id == book.id }) { vm.toggleWishlist(book) }
                 }
             }
-            "Wishlist" -> if (state.authenticated) {
+            "Sell" -> if (state.authenticated) {\n                CreateListingScreen(Modifier.padding(padding), state.loading, state.message, vm::createBook)\n            } else { LoginScreen(Modifier.padding(padding), state.loading, state.message, vm::login) }\n            "Wishlist" -> if (state.authenticated) {
                 LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     item { Text("Your Wishlist", fontSize = 23.sp, fontWeight = FontWeight.Bold) }
                     if (state.wishlist.isEmpty()) item { Text("No saved books yet.", color = Muted) }
