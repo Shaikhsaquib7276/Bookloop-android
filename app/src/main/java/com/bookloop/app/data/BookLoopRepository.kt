@@ -77,6 +77,44 @@ class BookLoopRepository(private val context: Context) {
         }
     }
 
+
+    suspend fun myListings(): Result<List<BookDto>> = withContext(Dispatchers.IO) {
+        runCatching {
+            val response = api.myListings()
+            if (!response.success) error(response.message ?: "Unable to load your listings")
+            response.data?.books ?: emptyList()
+        }
+    }
+
+    suspend fun updateBook(
+        id: String, title: String, author: String, description: String, price: String,
+        condition: String, category: String, addressLine: String,
+        latitude: String, longitude: String, imageUri: Uri?
+    ): Result<BookDto> = withContext(Dispatchers.IO) {
+        runCatching {
+            val mediaType = "text/plain".toMediaType()
+            val values = mapOf("title" to title, "author" to author, "description" to description,
+                "price" to price, "condition" to condition, "category" to category,
+                "addressLine" to addressLine, "latitude" to latitude, "longitude" to longitude)
+            val fields = values.mapValues { (_, value) -> value.toRequestBody(mediaType) }
+            val imagePart = imageUri?.let { uri ->
+                val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                    ?: error("Unable to read selected photo")
+                MultipartBody.Part.createFormData("image", "book-photo.jpg", bytes.toRequestBody("image/*".toMediaType()))
+            }
+            val response = api.updateBook(id, fields, imagePart)
+            if (!response.success) error(response.message ?: "Unable to update listing")
+            response.data?.book ?: error("Updated listing response was empty")
+        }
+    }
+
+    suspend fun deleteBook(id: String): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            val response = api.deleteBook(id)
+            if (!response.success) error(response.message ?: "Unable to delete listing")
+        }
+    }
+
     suspend fun wishlist(): Result<List<BookDto>> = withContext(Dispatchers.IO) {
         runCatching {
             val response = api.wishlist()
