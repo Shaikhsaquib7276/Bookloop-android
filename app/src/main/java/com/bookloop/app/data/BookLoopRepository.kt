@@ -187,6 +187,15 @@ class BookLoopRepository(private val context: Context) {
         }
     }
 
+
+    suspend fun orders(): Result<List<OrderDto>> = withContext(Dispatchers.IO) {
+        runCatching {
+            val response = api.orders()
+            if (!response.success) error(response.message ?: "Unable to load orders")
+            response.data?.orders ?: emptyList()
+        }
+    }
+
     suspend fun notifications(): Result<NotificationsDataDto> = withContext(Dispatchers.IO) {
         runCatching {
             val response = api.notifications()
