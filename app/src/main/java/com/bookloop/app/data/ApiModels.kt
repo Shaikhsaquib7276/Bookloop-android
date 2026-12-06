@@ -148,3 +148,17 @@ data class ExchangeDto(
 data class ExchangeBrowseDto(val books: List<BookDto> = emptyList(), val myBooks: List<BookDto> = emptyList())
 data class ExchangeListDto(val exchanges: List<ExchangeDto> = emptyList())
 data class ExchangeItemDto(val exchange: ExchangeDto)
+
+data class OrderItemDto(val bookId: String, val title: String, val price: Double)
+data class OrderDto(
+    val id: String,
+    val amountPaise: Int,
+    val amountRupees: Double,
+    val currency: String = "INR",
+    val status: String,
+    val paymentProvider: String = "razorpay",
+    val createdAt: String? = null,
+    val paidAt: String? = null,
+    val items: List<OrderItemDto> = emptyList()
+)
+data class OrdersDataDto(val orders: List<OrderDto> = emptyList())
