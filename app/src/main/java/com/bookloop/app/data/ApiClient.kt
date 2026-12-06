@@ -9,8 +9,6 @@ import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import java.util.concurrent.TimeUnit
 
-private const val BOOKLOOP_API_BASE = "https://booklooop.onrender.com/api/v1/"
-
 class AuthInterceptor(private val sessions: SessionStore) : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
         val token = runBlocking { sessions.accessToken() }
@@ -31,7 +29,7 @@ object ApiClient {
             .build()
 
         return Retrofit.Builder()
-            .baseUrl(BOOKLOOP_API_BASE)
+            .baseUrl(com.bookloop.app.BuildConfig.BOOKLOOP_API_BASE_URL)
             .client(client)
             .addConverterFactory(GsonConverterFactory.create())
             .build()
