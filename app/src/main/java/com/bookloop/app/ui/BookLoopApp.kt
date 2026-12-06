@@ -100,7 +100,10 @@ fun BookLoopApp(vm: BookLoopViewModel = viewModel()) {
                     items(state.wishlist, key = { it.id }) { BookCard(it, true) { vm.toggleWishlist(it) } }
                 }
             } else { LoginScreen(Modifier.padding(padding), state.loading, state.message, vm::login) }
-            "Edit Profile" -> if (state.authenticated && state.user != null) {\n                EditProfileScreen(Modifier.padding(padding), state.user!!, state.message, vm::updateProfile)\n            } else { LoginScreen(Modifier.padding(padding), state.loading, state.message, vm::login) }\n            "My Listings" -> if (state.authenticated) {
+            "Edit Profile" -> if (state.authenticated && state.user != null) {
+                EditProfileScreen(Modifier.padding(padding), state.user!!, state.message, vm::updateProfile)
+            } else { LoginScreen(Modifier.padding(padding), state.loading, state.message, vm::login) }
+            "My Listings" -> if (state.authenticated) {
                 MyListingsScreen(Modifier.padding(padding), state.myListings, state.message, vm::deleteListing)
             } else { LoginScreen(Modifier.padding(padding), state.loading, state.message, vm::login) }
             "Orders" -> if (state.authenticated) {
