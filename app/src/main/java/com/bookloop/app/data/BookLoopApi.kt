@@ -41,6 +41,20 @@ interface BookLoopApi {
     @GET("books/{id}")
     suspend fun book(@Path("id") id: String): ApiEnvelope<BookDataDto>
 
+    @GET("me/listings")
+    suspend fun myListings(): ApiEnvelope<BooksDataDto>
+
+    @Multipart
+    @PUT("books/{id}")
+    suspend fun updateBook(
+        @Path("id") id: String,
+        @PartMap fields: Map<String, @JvmSuppressWildcards RequestBody>,
+        @Part image: MultipartBody.Part?
+    ): ApiEnvelope<BookDataDto>
+
+    @DELETE("books/{id}")
+    suspend fun deleteBook(@Path("id") id: String): ApiEnvelope<Unit>
+
     @GET("me/wishlist")
     suspend fun wishlist(): ApiEnvelope<WishlistDataDto>
 
