@@ -42,7 +42,8 @@ fun BookLoopApp(vm: BookLoopViewModel = viewModel()) {
                     }
                     NavigationBarItem(selected = tab == name, onClick = {
                         tab = name
-                        if (name == "Wishlist" && state.authenticated) vm.loadWishlist()\n                        if (name == "Academic" && state.authenticated) vm.loadAcademic()
+                        if (name == "Wishlist" && state.authenticated) vm.loadWishlist()
+                        if (name == "Academic" && state.authenticated) vm.loadAcademic()
                     }, icon = { Icon(icon, null) }, label = { Text(name, fontSize = 10.sp) })
                 }
             }
