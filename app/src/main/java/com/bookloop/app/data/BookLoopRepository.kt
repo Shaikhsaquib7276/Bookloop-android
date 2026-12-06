@@ -3,6 +3,7 @@ package com.bookloop.app.data
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import retrofit2.HttpException
 
 class BookLoopRepository(context: Context) {
     private val api = ApiClient.create(context)
@@ -31,6 +32,24 @@ class BookLoopRepository(context: Context) {
             }
         }
 
+    private suspend fun refreshSession(): Boolean {
+        val refresh = sessions.refreshToken() ?: return false
+        return try {
+            val response = api.refresh(RefreshRequest(refresh))
+            val payload = response.data
+            if (!response.success || payload == null) {
+                sessions.clear()
+                false
+            } else {
+                sessions.save(payload)
+                true
+            }
+        } catch (_: Exception) {
+            sessions.clear()
+            false
+        }
+    }
+
     suspend fun logout() = withContext(Dispatchers.IO) {
         runCatching {
             sessions.refreshToken()?.let { api.logout(LogoutRequest(it)) }
@@ -40,10 +59,17 @@ class BookLoopRepository(context: Context) {
 
     suspend fun currentUser(): Result<UserDto?> = withContext(Dispatchers.IO) {
         runCatching {
-            val token = sessions.accessToken() ?: return@runCatching null
-            val response = api.me()
-            if (!response.success) error(response.message ?: "Session expired")
-            response.data?.user
+            if (sessions.accessToken() == null) return@runCatching null
+            try {
+                val response = api.me()
+                if (!response.success) error(response.message ?: "Session expired")
+                response.data?.user
+            } catch (error: HttpException) {
+                if (error.code() != 401 || !refreshSession()) throw error
+                val response = api.me()
+                if (!response.success) error(response.message ?: "Session expired")
+                response.data?.user
+            }
         }
     }
 
