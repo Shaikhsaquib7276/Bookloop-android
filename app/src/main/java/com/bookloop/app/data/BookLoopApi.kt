@@ -113,6 +113,35 @@ interface BookLoopApi {
     @PUT("me/profile")
     suspend fun updateProfile(@Body request: ProfileUpdateRequest): ApiEnvelope<UserDataDto>
 
+    @POST("academic/requests/{id}")
+    suspend fun requestAcademic(@Path("id") id: String): ApiEnvelope<com.google.gson.JsonObject>
+    @GET("me/academic-requests")
+    suspend fun academicRequests(): ApiEnvelope<AcademicRequestsDto>
+    @GET("me/academic-books")
+    suspend fun ownedAcademicBooks(): ApiEnvelope<OwnedAcademicBooksDto>
+    @POST("me/academic-books/{id}/relist")
+    suspend fun relistAcademic(@Path("id") id: String): ApiEnvelope<BookDataDto>
+    @GET("admin/dashboard")
+    suspend fun adminDashboard(): ApiEnvelope<AdminDashboardDto>
+    @GET("admin/users")
+    suspend fun adminUsers(): ApiEnvelope<AdminUsersDto>
+    @PUT("admin/users/{id}/toggle")
+    suspend fun adminToggleUser(@Path("id") id: String): ApiEnvelope<UserDataDto>
+    @GET("admin/books")
+    suspend fun adminBooks(): ApiEnvelope<BooksDataDto>
+    @DELETE("admin/books/{id}")
+    suspend fun adminDeleteBook(@Path("id") id: String): ApiEnvelope<Unit>
+    @GET("admin/orders")
+    suspend fun adminOrders(): ApiEnvelope<OrdersDataDto>
+    @GET("admin/academic")
+    suspend fun adminAcademic(): ApiEnvelope<AdminAcademicDto>
+    @PUT("admin/academic/{id}/verify")
+    suspend fun adminVerifyAcademic(@Path("id") id: String): ApiEnvelope<Unit>
+    @PUT("admin/academic/{id}/reject")
+    suspend fun adminRejectAcademic(@Path("id") id: String): ApiEnvelope<Unit>
+    @DELETE("admin/academic/{id}")
+    suspend fun adminArchiveAcademic(@Path("id") id: String): ApiEnvelope<Unit>
+
     @GET("academic/books")
     suspend fun academicBooks(): ApiEnvelope<AcademicDataDto>
 
