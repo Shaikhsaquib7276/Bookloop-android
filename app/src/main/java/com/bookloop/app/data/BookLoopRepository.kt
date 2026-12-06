@@ -9,7 +9,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import retrofit2.HttpException
 
-class BookLoopRepository(context: Context) {
+class BookLoopRepository(private val context: Context) {
     private val api = ApiClient.create(context)
     private val sessions = SessionStore(context)
 
