@@ -213,17 +213,35 @@ class BookLoopViewModel(application: Application) : AndroidViewModel(application
     fun createBook(
         title: String, author: String, description: String, price: String,
         condition: String, category: String, addressLine: String,
-        latitude: String, longitude: String, imageUri: Uri?
+        latitude: String, longitude: String, imageUri: Uri?, stock: Int
     ) {
         viewModelScope.launch {
             _state.value = _state.value.copy(loading = true, message = null)
-            repository.createBook(title, author, description, price, condition, category, addressLine, latitude, longitude, imageUri)
+            repository.createBook(title, author, description, price, condition, category, addressLine, latitude, longitude, imageUri, stock)
                 .onSuccess { book ->
                     _state.value = _state.value.copy(books = listOf(book) + _state.value.books, loading = false, message = "Your book listing is live")
                 }
                 .onFailure { error ->
                     _state.value = _state.value.copy(loading = false, message = error.message ?: "Unable to publish book")
                 }
+        }
+    }
+
+    fun updateListing(id: String, title: String, author: String, description: String, price: String,
+        condition: String, category: String, addressLine: String, latitude: String, longitude: String, imageUri: Uri?, stock: Int) {
+        viewModelScope.launch {
+            _state.value = _state.value.copy(loading = true, message = null)
+            repository.updateBook(id, title, author, description, price, condition, category, addressLine, latitude, longitude, imageUri, stock)
+                .onSuccess { book ->
+                    _state.value = _state.value.copy(loading = false, message = "Listing updated", books = _state.value.books.map { if (it.id == id) book else it }, myListings = _state.value.myListings.map { if (it.id == id) book else it })
+                }.onFailure { _state.value = _state.value.copy(loading = false, message = it.message ?: "Unable to update listing") }
+        }
+    }
+
+    fun cancelExchange(id: String) {
+        viewModelScope.launch {
+            repository.cancelExchange(id).onSuccess { _state.value = _state.value.copy(message = "Exchange cancelled"); loadExchanges() }
+                .onFailure { _state.value = _state.value.copy(message = it.message ?: "Unable to cancel exchange") }
         }
     }
 
