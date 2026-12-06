@@ -13,6 +13,25 @@ class BookLoopRepository(private val context: Context) {
     private val api = ApiClient.create(context)
     private val sessions = SessionStore(context)
 
+    private fun imagePart(uri: Uri): MultipartBody.Part {
+        val mime = context.contentResolver.getType(uri) ?: error("Unknown image format")
+        require(mime in setOf("image/jpeg", "image/png", "image/webp")) { "Choose a JPG, PNG or WebP image" }
+        val max = 5 * 1024 * 1024
+        val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
+            val output = java.io.ByteArrayOutputStream()
+            val buffer = ByteArray(8192)
+            while (true) {
+                val n = input.read(buffer)
+                if (n < 0) break
+                require(output.size() + n <= max) { "Image must be 5 MB or smaller" }
+                output.write(buffer, 0, n)
+            }
+            output.toByteArray()
+        } ?: error("Unable to read selected photo")
+        val extension = when(mime) { "image/png" -> "png"; "image/webp" -> "webp"; else -> "jpg" }
+        return MultipartBody.Part.createFormData("image", "book-photo." + extension, bytes.toRequestBody(mime.toMediaType()))
+    }
+
     suspend fun getBooks(query: String = "", category: String = "All"): Result<List<BookDto>> =
         withContext(Dispatchers.IO) {
             runCatching {
@@ -55,10 +74,10 @@ class BookLoopRepository(private val context: Context) {
     }
 
     suspend fun logout() = withContext(Dispatchers.IO) {
-        runCatching {
-            sessions.refreshToken()?.let { api.logout(LogoutRequest(it)) }
-            sessions.clear()
-        }
+        try { sessions.refreshToken()?.let { api.logout(LogoutRequest(it)) } }
+        catch (e: kotlinx.coroutines.CancellationException) { throw e }
+        catch (_: Exception) { }
+        finally { sessions.clear() }
     }
 
     suspend fun currentUser(): Result<UserDto?> = withContext(Dispatchers.IO) {
@@ -89,18 +108,16 @@ class BookLoopRepository(private val context: Context) {
     suspend fun updateBook(
         id: String, title: String, author: String, description: String, price: String,
         condition: String, category: String, addressLine: String,
-        latitude: String, longitude: String, imageUri: Uri?
+        latitude: String, longitude: String, imageUri: Uri?, stock: Int = 1
     ): Result<BookDto> = withContext(Dispatchers.IO) {
         runCatching {
             val mediaType = "text/plain".toMediaType()
             val values = mapOf("title" to title, "author" to author, "description" to description,
                 "price" to price, "condition" to condition, "category" to category,
-                "addressLine" to addressLine, "latitude" to latitude, "longitude" to longitude)
+                "addressLine" to addressLine, "latitude" to latitude, "longitude" to longitude, "stock" to stock.toString())
             val fields = values.mapValues { (_, value) -> value.toRequestBody(mediaType) }
             val imagePart = imageUri?.let { uri ->
-                val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                    ?: error("Unable to read selected photo")
-                MultipartBody.Part.createFormData("image", "book-photo.jpg", bytes.toRequestBody("image/*".toMediaType()))
+                imagePart(uri)
             }
             val response = api.updateBook(id, fields, imagePart)
             if (!response.success) error(response.message ?: "Unable to update listing")
@@ -134,21 +151,18 @@ class BookLoopRepository(private val context: Context) {
     suspend fun createBook(
         title: String, author: String, description: String, price: String,
         condition: String, category: String, addressLine: String,
-        latitude: String, longitude: String, imageUri: Uri?
+        latitude: String, longitude: String, imageUri: Uri?, stock: Int = 1
     ): Result<BookDto> = withContext(Dispatchers.IO) {
         runCatching {
             val plainText = "text/plain".toMediaType()
             val values = mapOf(
                 "title" to title, "author" to author, "description" to description,
                 "price" to price, "condition" to condition, "category" to category,
-                "addressLine" to addressLine, "latitude" to latitude, "longitude" to longitude
+                "addressLine" to addressLine, "latitude" to latitude, "longitude" to longitude, "stock" to stock.toString()
             )
             val fields = values.mapValues { (_, value) -> value.toRequestBody(plainText) }
             val imagePart = imageUri?.let { uri ->
-                val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                    ?: error("Unable to read selected photo")
-                val body = bytes.toRequestBody("image/*".toMediaType())
-                MultipartBody.Part.createFormData("image", "book-photo.jpg", body)
+                imagePart(uri)
             }
             val response = api.createBook(fields, imagePart)
             if (!response.success) error(response.message ?: "Unable to publish listing")
