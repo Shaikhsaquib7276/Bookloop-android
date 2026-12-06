@@ -100,7 +100,7 @@ fun BookLoopApp(vm: BookLoopViewModel = viewModel()) {
                     items(state.wishlist, key = { it.id }) { BookCard(it, true) { vm.toggleWishlist(it) } }
                 }
             } else { LoginScreen(Modifier.padding(padding), state.loading, state.message, vm::login) }
-            "My Listings" -> if (state.authenticated) {
+            "Edit Profile" -> if (state.authenticated && state.user != null) {\n                EditProfileScreen(Modifier.padding(padding), state.user!!, state.message, vm::updateProfile)\n            } else { LoginScreen(Modifier.padding(padding), state.loading, state.message, vm::login) }\n            "My Listings" -> if (state.authenticated) {
                 MyListingsScreen(Modifier.padding(padding), state.myListings, state.message, vm::deleteListing)
             } else { LoginScreen(Modifier.padding(padding), state.loading, state.message, vm::login) }
             "Orders" -> if (state.authenticated) {
@@ -140,6 +140,55 @@ fun BookLoopApp(vm: BookLoopViewModel = viewModel()) {
 
 
 
+
+
+@Composable
+private fun EditProfileScreen(
+    modifier: Modifier,
+    user: com.bookloop.app.data.UserDto,
+    message: String?,
+    onSave: (com.bookloop.app.data.ProfileUpdateRequest) -> Unit
+) {
+    var username by remember { mutableStateOf(user.username) }
+    var email by remember { mutableStateOf(user.email) }
+    var phone by remember { mutableStateOf(user.phone) }
+    var city by remember { mutableStateOf(user.city) }
+    var college by remember { mutableStateOf(user.college) }
+    var degree by remember { mutableStateOf(user.degree) }
+    var course by remember { mutableStateOf(user.course) }
+    var academicYear by remember { mutableStateOf(user.academicYear) }
+    var year by remember { mutableStateOf(user.year?.toString() ?: "") }
+    var semester by remember { mutableStateOf(user.semester?.toString() ?: "") }
+    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+        item { Text("Edit Profile", fontSize = 23.sp, fontWeight = FontWeight.Bold, color = Navy) }
+        item { OutlinedTextField(username, { username = it }, Modifier.fillMaxWidth(), label = { Text("Username") }, singleLine = true) }
+        item { OutlinedTextField(email, { email = it }, Modifier.fillMaxWidth(), label = { Text("Email") }, singleLine = true) }
+        item { OutlinedTextField(phone, { phone = it }, Modifier.fillMaxWidth(), label = { Text("Phone") }, singleLine = true) }
+        item { OutlinedTextField(city, { city = it }, Modifier.fillMaxWidth(), label = { Text("City") }, singleLine = true) }
+        if (user.accountType == "student") {
+            item { OutlinedTextField(college, { college = it }, Modifier.fillMaxWidth(), label = { Text("College") }, singleLine = true) }
+            item { OutlinedTextField(degree, { degree = it }, Modifier.fillMaxWidth(), label = { Text("Degree") }, singleLine = true) }
+            item { OutlinedTextField(course, { course = it }, Modifier.fillMaxWidth(), label = { Text("Course") }, singleLine = true) }
+            item { OutlinedTextField(academicYear, { academicYear = it }, Modifier.fillMaxWidth(), label = { Text("Academic year") }, singleLine = true) }
+            item { OutlinedTextField(year, { year = it }, Modifier.fillMaxWidth(), label = { Text("Year number") }, singleLine = true) }
+            item { OutlinedTextField(semester, { semester = it }, Modifier.fillMaxWidth(), label = { Text("Semester") }, singleLine = true) }
+        }
+        item {
+            Button(
+                onClick = {
+                    onSave(com.bookloop.app.data.ProfileUpdateRequest(
+                        username, email, phone, city, college, degree, course, academicYear,
+                        year.toIntOrNull(), semester.toIntOrNull()
+                    ))
+                },
+                enabled = username.length >= 3 && email.contains("@"),
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Save profile") }
+        }
+        if (message != null) item { Text(message, color = Blue) }
+        item { Text("Academic subject names and subject codes can be managed from the website profile for now.", color = Muted, fontSize = 11.sp) }
+    }
+}
 
 @Composable
 private fun MyListingsScreen(
