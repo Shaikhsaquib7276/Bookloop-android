@@ -100,7 +100,7 @@ fun BookLoopApp(vm: BookLoopViewModel = viewModel()) {
                     items(state.wishlist, key = { it.id }) { BookCard(it, true) { vm.toggleWishlist(it) } }
                 }
             } else { LoginScreen(Modifier.padding(padding), state.loading, state.message, vm::login) }
-            "Exchanges" -> if (state.authenticated) {\n                ExchangeScreen(Modifier.padding(padding), state.exchangeBrowse, state.exchanges, state.message, vm::createExchange, vm::respondExchange, vm::confirmExchange)\n            } else { LoginScreen(Modifier.padding(padding), state.loading, state.message, vm::login) }\n            "Reservations" -> if (state.authenticated) {
+            "Orders" -> if (state.authenticated) {\n                OrdersScreen(Modifier.padding(padding), state.orders)\n            } else { LoginScreen(Modifier.padding(padding), state.loading, state.message, vm::login) }\n            "Exchanges" -> if (state.authenticated) {\n                ExchangeScreen(Modifier.padding(padding), state.exchangeBrowse, state.exchanges, state.message, vm::createExchange, vm::respondExchange, vm::confirmExchange)\n            } else { LoginScreen(Modifier.padding(padding), state.loading, state.message, vm::login) }\n            "Reservations" -> if (state.authenticated) {
                 ReservationsScreen(Modifier.padding(padding), state.reservations, state.message, vm::respondToReservation)
             } else { LoginScreen(Modifier.padding(padding), state.loading, state.message, vm::login) }
             "Notifications" -> if (state.authenticated) {
@@ -129,6 +129,25 @@ fun BookLoopApp(vm: BookLoopViewModel = viewModel()) {
 
 
 
+
+
+@Composable
+private fun OrdersScreen(modifier: Modifier, orders: List<com.bookloop.app.data.OrderDto>) {
+    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item { Text("My Orders", fontSize = 23.sp, fontWeight = FontWeight.Bold, color = Navy) }
+        if (orders.isEmpty()) item { Text("No orders found yet.", color = Muted) }
+        items(orders, key = { it.id }) { order ->
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text("Order #${order.id.takeLast(8)}", fontWeight = FontWeight.Bold)
+                    Text("₹${order.amountRupees} · ${order.status.uppercase()}", color = Blue, fontWeight = FontWeight.SemiBold)
+                    order.items.forEach { Text("${it.title} · ₹${it.price}", color = Muted, fontSize = 12.sp) }
+                    order.paidAt?.let { Text("Paid: $it", color = Muted, fontSize = 11.sp) }
+                }
+            }
+        }
+    }
+}
 
 @Composable
 private fun ExchangeScreen(
