@@ -182,3 +182,8 @@ data class OwnedAcademicBooksDto(val books: List<OwnedAcademicBookDto> = emptyLi
 data class AdminDashboardDto(val bookCount: Int, val userCount: Int, val orderCount: Int, val soldCount: Int, val revenue: Double)
 data class AdminUsersDto(val users: List<UserDto> = emptyList())
 data class AdminAcademicDto(val pending: List<AcademicRecordDto> = emptyList(), val verified: List<AcademicRecordDto> = emptyList(), val rejected: List<AcademicRecordDto> = emptyList())
+
+data class RazorpayOrderRequest(val bookIds: List<String>)
+data class RazorpayOrderDto(val orderId: String, val amount: Int, val currency: String, val keyId: String, val localOrderId: String)
+data class RazorpayVerifyRequest(val razorpay_order_id: String, val razorpay_payment_id: String, val razorpay_signature: String)
+data class RazorpayVerifyResult(val success: Boolean = false, val error: String? = null)
