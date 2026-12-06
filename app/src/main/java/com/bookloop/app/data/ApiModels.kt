@@ -134,3 +134,17 @@ data class ProfileUpdateRequest(
     val year: Int? = null,
     val semester: Int? = null
 )
+
+data class ExchangeDto(
+    val id: String,
+    val status: String,
+    val proposerConfirmed: Boolean = false,
+    val recipientConfirmed: Boolean = false,
+    val offeredBook: BookDto? = null,
+    val requestedBook: BookDto? = null,
+    val proposer: UserDto? = null,
+    val recipient: UserDto? = null
+)
+data class ExchangeBrowseDto(val books: List<BookDto> = emptyList(), val myBooks: List<BookDto> = emptyList())
+data class ExchangeListDto(val exchanges: List<ExchangeDto> = emptyList())
+data class ExchangeItemDto(val exchange: ExchangeDto)
