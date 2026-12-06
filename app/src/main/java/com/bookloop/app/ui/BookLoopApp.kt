@@ -88,7 +88,10 @@ fun BookLoopApp(vm: BookLoopViewModel = viewModel()) {
                     BookCard(book, state.wishlist.any { it.id == book.id }) { vm.toggleWishlist(book) }
                 }
             }
-            "Sell" -> if (state.authenticated) {\n                CreateListingScreen(Modifier.padding(padding), state.loading, state.message, vm::createBook)\n            } else { LoginScreen(Modifier.padding(padding), state.loading, state.message, vm::login) }\n            "Wishlist" -> if (state.authenticated) {
+            "Sell" -> if (state.authenticated) {
+                CreateListingScreen(Modifier.padding(padding), state.loading, state.message, vm::createBook)
+            } else { LoginScreen(Modifier.padding(padding), state.loading, state.message, vm::login) }
+            "Wishlist" -> if (state.authenticated) {
                 LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     item { Text("Your Wishlist", fontSize = 23.sp, fontWeight = FontWeight.Bold) }
                     if (state.wishlist.isEmpty()) item { Text("No saved books yet.", color = Muted) }
