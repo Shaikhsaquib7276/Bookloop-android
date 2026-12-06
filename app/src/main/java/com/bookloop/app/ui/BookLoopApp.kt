@@ -4,6 +4,11 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -32,6 +37,11 @@ fun BookLoopApp(vm: BookLoopViewModel = viewModel()) {
     var tab by remember { mutableStateOf("Home") }
     var query by remember { mutableStateOf("") }
     var category by remember { mutableStateOf("All") }
+    var detail by remember { mutableStateOf<BookDto?>(null) }
+    var cart by remember(state.user?.id) { mutableStateOf<List<BookDto>>(emptyList()) }
+    BackHandler(enabled = detail != null || tab !in listOf("Home", "Explore", "Nearby", "Sell", "Academic", "Wishlist", "Profile")) {
+        if (detail != null) detail = null else tab = "Profile"
+    }
     Scaffold(
         bottomBar = {
             NavigationBar {
@@ -46,6 +56,7 @@ fun BookLoopApp(vm: BookLoopViewModel = viewModel()) {
                         else -> Icons.Default.Person
                     }
                     NavigationBarItem(selected = tab == name, onClick = {
+                        detail = null
                         tab = name
                         if (name == "Wishlist" && state.authenticated) vm.loadWishlist()
                         if (name == "Academic" && state.authenticated) vm.loadAcademic()
@@ -54,7 +65,12 @@ fun BookLoopApp(vm: BookLoopViewModel = viewModel()) {
             }
         }
     ) { padding ->
-        when(tab) {
+        if (detail != null) {
+            val book = detail!!
+            BookDetailScreen(Modifier.padding(padding), book, state.authenticated, state.user?.id, state.wishlist.any { it.id == book.id }, cart.any { it.id == book.id }, state.message,
+                onBack = { detail = null }, onSave = { if (state.authenticated) vm.toggleWishlist(book) else { detail = null; tab = "Profile" } },
+                onReserve = { vm.requestReservation(book) }, onCart = { cart = if (cart.any { it.id == book.id }) cart.filterNot { it.id == book.id } else cart + book })
+        } else when(tab) {
             "Home", "Explore" -> LazyColumn(
                 Modifier.fillMaxSize().padding(padding),
                 contentPadding = PaddingValues(16.dp),
@@ -63,6 +79,7 @@ fun BookLoopApp(vm: BookLoopViewModel = viewModel()) {
                 item {
                     Text("BookLoop", color = Blue, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
                     Text("Books find new readers", color = Muted, fontSize = 12.sp)
+                    TextButton(onClick = { tab = "Cart" }) { Text("Cart (" + cart.size + ")") }
                 }
                 item {
                     Card(colors = CardDefaults.cardColors(containerColor = Blue), shape = RoundedCornerShape(20.dp)) {
@@ -86,7 +103,7 @@ fun BookLoopApp(vm: BookLoopViewModel = viewModel()) {
                 if (state.loading && state.books.isEmpty()) item { CircularProgressIndicator() }
                 if (!state.loading && state.books.isEmpty()) item { Text(state.message ?: "No books found.", color = Muted) }
                 items(state.books, key = { it.id }) { book ->
-                    BookCard(book, state.wishlist.any { it.id == book.id }) { vm.toggleWishlist(book) }
+                    BookCard(book, state.wishlist.any { it.id == book.id }, onOpen = { detail = book }) { if (state.authenticated) vm.toggleWishlist(book) else tab = "Profile" }
                 }
             }
             "Nearby" -> NearbyScreen(Modifier.padding(padding), state.nearbyBooks, state.loading, state.message, vm::loadNearby, { book -> vm.toggleWishlist(book) }, state.wishlist.map { it.id }.toSet())
@@ -97,9 +114,10 @@ fun BookLoopApp(vm: BookLoopViewModel = viewModel()) {
                 LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     item { Text("Your Wishlist", fontSize = 23.sp, fontWeight = FontWeight.Bold) }
                     if (state.wishlist.isEmpty()) item { Text("No saved books yet.", color = Muted) }
-                    items(state.wishlist, key = { it.id }) { BookCard(it, true) { vm.toggleWishlist(it) } }
+                    items(state.wishlist, key = { it.id }) { book -> BookCard(book, true, onOpen = { detail = book }) { vm.toggleWishlist(book) } }
                 }
             } else { LoginScreen(Modifier.padding(padding), state.loading, state.message, vm::login) }
+            "Cart" -> CartScreen(Modifier.padding(padding), cart, { cart = cart.filterNot { item -> item.id == it } }, { detail = it })
             "Edit Profile" -> if (state.authenticated && state.user != null) {
                 EditProfileScreen(Modifier.padding(padding), state.user!!, state.message, vm::updateProfile)
             } else { LoginScreen(Modifier.padding(padding), state.loading, state.message, vm::login) }
@@ -110,7 +128,7 @@ fun BookLoopApp(vm: BookLoopViewModel = viewModel()) {
                 OrdersScreen(Modifier.padding(padding), state.orders)
             } else { LoginScreen(Modifier.padding(padding), state.loading, state.message, vm::login) }
             "Exchanges" -> if (state.authenticated) {
-                ExchangeScreen(Modifier.padding(padding), state.exchangeBrowse, state.exchanges, state.message, vm::createExchange, vm::respondExchange, vm::confirmExchange)
+                ExchangeScreen(Modifier.padding(padding), state.exchangeBrowse, state.exchanges, state.message, vm::createExchange, vm::respondExchange, vm::confirmExchange, state.user?.id)
             } else { LoginScreen(Modifier.padding(padding), state.loading, state.message, vm::login) }
             "Reservations" -> if (state.authenticated) {
                 ReservationsScreen(Modifier.padding(padding), state.reservations, state.message, vm::respondToReservation)
@@ -119,11 +137,18 @@ fun BookLoopApp(vm: BookLoopViewModel = viewModel()) {
                 NotificationsScreen(Modifier.padding(padding), state.notifications, vm::markNotificationRead)
             } else { LoginScreen(Modifier.padding(padding), state.loading, state.message, vm::login) }
             "Profile" -> if (state.authenticated) {
-                Column(Modifier.fillMaxSize().padding(padding).padding(24.dp), verticalArrangement = Arrangement.Center) {
+                Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Your Profile", fontSize = 23.sp, fontWeight = FontWeight.Bold)
                     Text(state.user?.username ?: "")
                     Text(state.user?.email ?: "", color = Muted)
                     Spacer(Modifier.height(18.dp))
+                    OutlinedButton(onClick = { tab = "Edit Profile" }, modifier = Modifier.fillMaxWidth()) { Text("Edit profile") }
+                    OutlinedButton(onClick = { tab = "My Listings"; vm.loadMyListings() }, modifier = Modifier.fillMaxWidth()) { Text("My listings") }
+                    OutlinedButton(onClick = { tab = "Orders"; vm.loadOrders() }, modifier = Modifier.fillMaxWidth()) { Text("My orders") }
+                    OutlinedButton(onClick = { tab = "Reservations"; vm.loadReservations() }, modifier = Modifier.fillMaxWidth()) { Text("Reservations") }
+                    OutlinedButton(onClick = { tab = "Exchanges"; vm.loadExchanges() }, modifier = Modifier.fillMaxWidth()) { Text("Book exchange") }
+                    OutlinedButton(onClick = { tab = "Notifications"; vm.loadNotifications() }, modifier = Modifier.fillMaxWidth()) { Text("Notifications (" + state.notifications.unreadCount + ")") }
+                    OutlinedButton(onClick = { tab = "Cart" }, modifier = Modifier.fillMaxWidth()) { Text("Cart (" + cart.size + ")") }
                     Button(onClick = vm::logout) { Text("Sign out") }
                 }
             } else { LoginScreen(Modifier.padding(padding), state.loading, state.message, vm::login) }
@@ -242,7 +267,8 @@ private fun ExchangeScreen(
     message: String?,
     onCreate: (String, String) -> Unit,
     onRespond: (String, Boolean) -> Unit,
-    onConfirm: (String) -> Unit
+    onConfirm: (String) -> Unit,
+    currentUserId: String?
 ) {
     var requestedBook by remember { mutableStateOf<com.bookloop.app.data.BookDto?>(null) }
     var selectedOffer by remember { mutableStateOf("") }
@@ -278,7 +304,12 @@ private fun ExchangeScreen(
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text("${exchange.offeredBook?.title ?: "Offered book"} ↔ ${exchange.requestedBook?.title ?: "Requested book"}", fontWeight = FontWeight.Bold)
                     Text("Status: ${exchange.status}", color = Muted, fontSize = 12.sp)
-                    if (exchange.status == "Pending" && exchange.recipient?.id == null) {
+                    if (exchange.status == "Pending" && exchange.recipient?.id == currentUserId && currentUserId != null) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(onClick = { onRespond(exchange.id, true) }) { Text("Accept") }
+                            OutlinedButton(onClick = { onRespond(exchange.id, false) }) { Text("Reject") }
+                        }
+                    } else if (exchange.status == "Pending") {
                         Text("Waiting for the other student", color = Muted, fontSize = 11.sp)
                     }
                     if (exchange.status == "Accepted") {
@@ -487,8 +518,8 @@ private fun CreateListingScreen(
 }
 
 @Composable
-private fun BookCard(book: BookDto, saved: Boolean, onWishlist: () -> Unit) {
-    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+private fun BookCard(book: BookDto, saved: Boolean, onOpen: (() -> Unit)? = null, onWishlist: () -> Unit) {
+    Card(Modifier.fillMaxWidth().then(if (onOpen != null) Modifier.clickable { onOpen() } else Modifier), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
         Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             AsyncImage(book.imageUrl, book.title, Modifier.size(82.dp, 108.dp).background(Color(0xFFE6F0FA), RoundedCornerShape(10.dp)))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -517,5 +548,51 @@ private fun LoginScreen(modifier: Modifier, loading: Boolean, message: String?, 
             Text(if (loading) "Signing in..." else "Sign in")
         }
         message?.let { Text(it, color = Blue) }
+    }
+}
+
+@Composable
+private fun BookDetailScreen(modifier: Modifier, book: BookDto, authenticated: Boolean, userId: String?, saved: Boolean, inCart: Boolean, message: String?, onBack: () -> Unit, onSave: () -> Unit, onReserve: () -> Unit, onCart: () -> Unit) {
+    val photos = (listOf(book.imageUrl) + book.images.map { it.url }).filter { it.isNotBlank() }.distinct()
+    var index by remember(book.id) { mutableStateOf(0) }
+    val own = userId != null && book.seller?.id == userId
+    val available = book.status == "Available" && book.stock > 0 && !own
+    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item { TextButton(onClick = onBack) { Text("← Back") } }
+        if (photos.isNotEmpty()) item {
+            AsyncImage(photos[index.coerceIn(0, photos.lastIndex)], book.title, Modifier.fillMaxWidth().height(270.dp))
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                photos.forEachIndexed { i, photo -> AsyncImage(photo, "Photo " + (i + 1), Modifier.size(58.dp).clickable { index = i }) }
+            }
+        }
+        item { Text(book.title, fontSize = 26.sp, fontWeight = FontWeight.Bold); Text(book.author); Text("₹" + String.format(java.util.Locale.ROOT, "%.2f", book.price), color = Blue, fontSize = 24.sp) }
+        item { Text(book.condition + " · " + book.category + " · " + book.status); Text("Stock: " + book.stock); Text(book.description) }
+        item { Text("Seller", fontWeight = FontWeight.Bold); Text(book.seller?.shopName?.takeIf { it.isNotBlank() } ?: book.seller?.username.orEmpty()); Text("Pickup: " + book.addressLine) }
+        item { OutlinedButton(onClick = onSave, modifier = Modifier.fillMaxWidth()) { Text(if (saved) "Remove from wishlist" else "Save to wishlist") } }
+        if (authenticated && available) item {
+            Button(onClick = onCart, modifier = Modifier.fillMaxWidth()) { Text(if (inCart) "Remove from cart" else "Add to cart") }
+            OutlinedButton(onClick = onReserve, modifier = Modifier.fillMaxWidth()) { Text("Request reservation") }
+        }
+        if (!authenticated) item { Text("Sign in to reserve or add books to your cart.") }
+        if (message != null) item { Text(message, color = Blue) }
+    }
+}
+
+@Composable
+private fun CartScreen(modifier: Modifier, books: List<BookDto>, onRemove: (String) -> Unit, onOpen: (BookDto) -> Unit) {
+    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item { Text("Your Cart", fontSize = 25.sp, fontWeight = FontWeight.Bold) }
+        if (books.isEmpty()) item { Text("Your cart is empty.") }
+        items(books, key = { it.id }) { book ->
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp)) {
+                    TextButton(onClick = { onOpen(book) }) { Text(book.title) }
+                    Text("₹" + String.format(java.util.Locale.ROOT, "%.2f", book.price))
+                    TextButton(onClick = { onRemove(book.id) }) { Text("Remove") }
+                }
+            }
+        }
+        item { Text("Estimated total: ₹" + String.format(java.util.Locale.ROOT, "%.2f", books.sumOf { it.price }), fontWeight = FontWeight.Bold) }
+        item { Text("Cart preview only. Payment checkout is not enabled in this build.", color = Muted) }
     }
 }
