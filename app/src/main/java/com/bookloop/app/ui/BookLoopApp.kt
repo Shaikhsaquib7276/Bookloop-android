@@ -100,7 +100,7 @@ fun BookLoopApp(vm: BookLoopViewModel = viewModel()) {
                     items(state.wishlist, key = { it.id }) { BookCard(it, true) { vm.toggleWishlist(it) } }
                 }
             } else { LoginScreen(Modifier.padding(padding), state.loading, state.message, vm::login) }
-            "Orders" -> if (state.authenticated) {
+            "My Listings" -> if (state.authenticated) {\n                MyListingsScreen(Modifier.padding(padding), state.myListings, state.message, vm::deleteListing)\n            } else { LoginScreen(Modifier.padding(padding), state.loading, state.message, vm::login) }\n            "Orders" -> if (state.authenticated) {
                 OrdersScreen(Modifier.padding(padding), state.orders)
             } else { LoginScreen(Modifier.padding(padding), state.loading, state.message, vm::login) }
             "Exchanges" -> if (state.authenticated) {
@@ -136,6 +136,30 @@ fun BookLoopApp(vm: BookLoopViewModel = viewModel()) {
 
 
 
+
+
+@Composable
+private fun MyListingsScreen(
+    modifier: Modifier,
+    books: List<BookDto>,
+    message: String?,
+    onDelete: (String) -> Unit
+) {
+    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item { Text("My Listings", fontSize = 23.sp, fontWeight = FontWeight.Bold, color = Navy) }
+        if (message != null) item { Text(message, color = Blue) }
+        if (books.isEmpty()) item { Text("You have not listed any books yet.", color = Muted) }
+        items(books, key = { it.id }) { book ->
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp)) {
+                    BookCard(book, false) { }
+                    Text("Status: ${book.status} · Stock: ${book.stock}", color = Muted, fontSize = 11.sp)
+                    TextButton(onClick = { onDelete(book.id) }) { Text("Delete listing", color = Color(0xFFB3261E)) }
+                }
+            }
+        }
+    }
+}
 
 @Composable
 private fun OrdersScreen(modifier: Modifier, orders: List<com.bookloop.app.data.OrderDto>) {
