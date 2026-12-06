@@ -95,3 +95,42 @@ data class AcademicSubjectDto(
     val available: Boolean = false,
     val listings: List<BookDto> = emptyList()
 )
+
+data class ReservationDto(
+    val id: String,
+    val status: String,
+    val createdAt: String? = null,
+    val book: BookDto? = null,
+    val buyer: UserDto? = null,
+    val seller: UserDto? = null
+)
+data class ReservationsDataDto(
+    val sent: List<ReservationDto> = emptyList(),
+    val received: List<ReservationDto> = emptyList()
+)
+data class ReservationDataDto(val reservation: ReservationDto)
+data class NotificationDto(
+    val id: String,
+    val type: String = "system",
+    val title: String,
+    val message: String,
+    val link: String = "/",
+    val readAt: String? = null,
+    val createdAt: String? = null
+)
+data class NotificationsDataDto(
+    val notifications: List<NotificationDto> = emptyList(),
+    val unreadCount: Int = 0
+)
+data class ProfileUpdateRequest(
+    val username: String,
+    val email: String,
+    val phone: String = "",
+    val city: String = "",
+    val college: String = "",
+    val degree: String = "",
+    val course: String = "",
+    val academicYear: String = "",
+    val year: Int? = null,
+    val semester: Int? = null
+)
