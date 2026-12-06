@@ -47,9 +47,13 @@ data class BookDto(
     val stock: Int = 1,
     val sellerType: String = "student",
     val imageUrl: String = "",
+    val images: List<BookImageDto> = emptyList(),
     val addressLine: String = "",
+    val distanceKm: Double? = null,
     val seller: SellerDto? = null
 )
+
+data class BookImageDto(val url: String)
 
 data class SellerDto(
     val id: String,
